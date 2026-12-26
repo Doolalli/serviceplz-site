@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tablet Till: a simple offline till</title>
+<meta name="description" content="An offline Android till for shops, market stalls, pop-ups and cafes. Coming soon.">
+<link rel="icon" href="icon.png">
+<style>
+:root{--bg:#f5f1e8;--surface:#fffdf8;--surface2:#e9e2d3;--line:#d2c8b5;--text:#1f1a12;--muted:#6b6154;--accent:#137434}
+*{box-sizing:border-box}body{margin:0;font:18px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%;background:var(--bg);color:var(--text)}h1,h2,h3,p{margin:0}h1,h2{line-height:1.12;letter-spacing:-.02em;text-wrap:balance}a{color:inherit;text-underline-offset:3px}button{font:inherit;cursor:pointer;color:inherit}:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.wrap{max-width:1100px;margin:0 auto;padding:0 24px}footer{padding:36px 0 52px;color:var(--muted);font-size:1rem}footer .wrap{display:flex;flex-wrap:wrap;gap:10px 30px}footer span{margin-right:auto}@media(max-width:600px){.wrap{padding-left:18px;padding-right:18px}body{font-size:17px}}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,520px);gap:64px;align-items:center;padding-top:48px;padding-bottom:72px}
+.top>div>img{width:190px;height:auto;display:block;margin-bottom:30px}
+h1{font-size:clamp(2.2rem,4.8vw,3.4rem);font-weight:750}
+.lead{margin-top:18px;color:#4d4437;max-width:29em}.soon{margin-top:22px;font-weight:700;color:var(--accent)}
+.till{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px}
+.items{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.items button{min-height:78px;text-align:left;padding:12px 14px;background:var(--surface2);border:1px solid var(--line);border-radius:10px;font-weight:650;line-height:1.3}
+.items span{display:block;font-weight:400;color:#574d3f}
+#order{list-style:none;margin:16px 0 0;padding:0;min-height:132px}
+#order li{display:flex;justify-content:space-between;padding:5px 2px}
+#order .none{color:var(--muted)}
+.total{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:12px 2px;font-size:1.45rem;font-weight:750}
+.pay{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pay button{min-height:56px;border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:#f4fbf5;font-weight:700}
+.pay button:disabled{opacity:.4;cursor:default}
+#said{min-height:1.6em;margin-top:12px;font-weight:650}
+.facts{background:var(--surface);border-block:1px solid var(--line);padding:68px 0}
+h2{font-size:clamp(1.7rem,3.2vw,2.3rem)}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:30px 64px;margin:34px 0 0}
+dt{font-weight:700;font-size:1.12rem}dd{margin:6px 0 0;color:#574d3f}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr);gap:34px;padding-top:32px;padding-bottom:48px}dl{grid-template-columns:minmax(0,1fr)}.facts{padding:48px 0}}
+</style></head><body><main>
+<div class="wrap top"><div><img src="logo.webp" width="520" height="413" alt="Tablet Till"><h1>Be selling in five minutes</h1>
+<p class="lead">Tablet Till turns one Android tablet into a simple till for shops, market stalls, pop-ups and cafes. Give an item a name and a price, and it's ready to sell.</p><p class="soon">Coming soon to Google Play</p></div>
+<section class="till" aria-label="Try a sale"><div class="items" id="items"></div><ul id="order"></ul><div class="total"><span>Total</span><span id="total"></span></div>
+<div class="pay"><button id="cash">Cash, £20 note</button><button id="card">Card</button></div><p id="said" aria-live="polite"></p></section></div>
+<section class="facts"><div class="wrap"><h2>One tablet, no internet needed</h2><dl>
+<div><dt>Buy it once</dt><dd>There is no subscription, and no account to set up.</dd></div>
+<div><dt>Works offline</dt><dd>Your sales stay on the tablet unless you export a copy.</dd></div>
+<div><dt>Cash and card</dt><dd>It works out the change. For cards, take the payment on your own machine and record it on the till.</dd></div>
+<div><dt>Up to 10 people</dt><dd>Staff can each have their own PIN.</dd></div>
+<div><dt>Close the day</dt><dd>Finish your shift, then start fresh when you next open.</dd></div>
+<div><dt>Receipts if you want them</dt><dd>It can print to compatible network receipt printers, but you don't need one to make a sale.</dd></div>
+</dl></div></section></main>
+<footer><div class="wrap"><span>Tablet Till, by Service Plz</span><a href="https://sites.google.com/view/tablet-till/home">Privacy policy</a><a href="../">Our other apps</a><a href="mailto:tablettill.app@gmail.com">tablettill.app@gmail.com</a></div></footer>
+<script>
+const $=i=>document.getElementById(i),I=[['Cupcake',250],['Candle',800],['Brownie',200],['Hot chocolate',320]],m=p=>'£'+(p/100).toFixed(2);let o={},done=false;
+const sum=()=>Object.entries(o).reduce((a,[k,n])=>a+I[k][1]*n,0);
+function draw(){const e=Object.entries(o);$('order').innerHTML=e.length?e.map(([k,n])=>'<li><span>'+(n>1?n+' × ':'')+I[k][0]+'</span><span>'+m(I[k][1]*n)+'</span></li>').join(''):'<li class="none">Tap an item to add it to a sale.</li>';$('total').textContent=m(sum());$('cash').disabled=done||!e.length||sum()>2000;$('card').disabled=done||!e.length}
+$('items').innerHTML=I.map((x,k)=>'<button data-k="'+k+'">'+x[0]+'<span>'+m(x[1])+'</span></button>').join('');
+$('items').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(done){o={};done=false}$('said').textContent='';o[b.dataset.k]=(o[b.dataset.k]||0)+1;draw()};
+const pay=t=>{done=true;$('said').textContent=t+' Tap an item to start the next sale.';draw()};
+$('cash').onclick=()=>pay('Change due: '+m(2000-sum())+'.');$('card').onclick=()=>pay('Card payment recorded.');
+draw();
+</script></body></html>
