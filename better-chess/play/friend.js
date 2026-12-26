@@ -1,0 +1,405 @@
+// Play a friend on the same Wi-Fi. The two devices talk directly, with no server. One shows a code, the other types it in.
+// Each side keeps the whole game, checks every move against the rules, and sends its full state after each change,
+// so a dropped connection mends itself. Online play can reuse all of this with a different `net`.
+const PORT = 47821, PROTOCOL = 1;
+const net = window.AndroidNet || null;
+let duel = null, duelOpen = false; // the friend game, and whether the Game tab is showing it
+const link = { role: null, secret: 0, code: '', to: '', peer: 0, up: false, wrong: 0, tries: 0, state: 'off', timer: 0, note: '' };
+const myId = local.get('me', null) || (() => { const id = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join(''); local.set('me', id); return id; })();
+const friendRating = () => data.progress.friendRating || { elo: 1000, games: 0 };
+const showDuel = () => !!duel && duelOpen;
+const other = side => (side === 'w' ? 'b' : 'w');
+
+// ---------- the join code: this device's address and a small secret, with a check letter to catch typing slips ----------
+const ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+const toCode = (n, least) => { let s = ''; do { s = ABC[n % 31] + s; n = Math.floor(n / 31); } while (n); return s.padStart(least, ABC[0]); };
+const checkOf = s => ABC[[...s].reduce((sum, c, i) => sum + ABC.indexOf(c) * (i + 2), 0) % 31];
+function makeCode(ip, secret) {
+  const [a, b, c, d] = ip.split('.').map(Number);
+  const [kind, n] = a === 192 && b === 168 ? [0, c * 256 + d] : a === 10 ? [1, b * 65536 + c * 256 + d] : [2, ((a * 256 + b) * 256 + c) * 256 + d];
+  const s = toCode((n * 64 + secret) * 4 + kind, 5);
+  return s + checkOf(s);
+}
+function readCode(text) {
+  const s = text.toUpperCase().replace(/[^A-Z0-9]/g, ''), main = s.slice(0, -1);
+  if (s.length < 6 || s.length > 10 || [...s].some(c => !ABC.includes(c)) || checkOf(main) !== s.at(-1)) return null;
+  const v = [...main].reduce((n, c) => n * 31 + ABC.indexOf(c), 0), kind = v % 4, rest = Math.floor(v / 4), n = Math.floor(rest / 64);
+  const byte = i => Math.floor(n / 256 ** i) % 256;
+  const ip = kind === 0 ? [192, 168, byte(1), byte(0)] : kind === 1 ? [10, byte(2), byte(1), byte(0)] : kind === 2 ? [byte(3), byte(2), byte(1), byte(0)] : null;
+  return ip && { ip: ip.join('.'), code: s };
+}
+const spaced = code => code.replace(/^(.{3})/, '$1 ');
+
+// ---------- the connection ----------
+const say = msg => { if (link.peer) net.send(link.peer, JSON.stringify(msg)); };
+function hostUp(secret) {
+  const ip = net.address();
+  if (!ip) { link.note = 'This device is not on Wi-Fi. Connect to the same Wi-Fi as your friend, then try again.'; return false; }
+  Object.assign(link, { role: 'host', secret, code: makeCode(ip, secret), up: false, peer: 0, wrong: 0, state: 'waiting', note: '' });
+  net.host(PORT);
+  return true;
+}
+function joinUp(target) {
+  Object.assign(link, { role: 'guest', code: target.code, to: target.ip, up: false, peer: 0, tries: 0, state: 'joining', note: '' });
+  net.join(target.ip, PORT);
+}
+function hangUp() {
+  clearTimeout(link.timer);
+  if (link.state !== 'off') net?.close();
+  Object.assign(link, { role: null, peer: 0, up: false, state: 'off', note: '' });
+}
+function refresh() {
+  if (/^(friend|home)/.test(page || '')) renderPage();
+  else if (!page && settings.tab === 'play' && showDuel()) render();
+}
+const hello = () => ({ t: 'hello', v: PROTOCOL, code: link.code, game: duel?.id || '', id: myId, name: settings.name, elo: friendRating().elo });
+const text = (x, most) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, most) : '');
+const whole = (x, low, high) => (Number.isInteger(x) && x >= low && x <= high ? x : null);
+function netEvent(kind, id, dataText) {
+  if (link.state === 'off') return;
+  if (kind === 'fail') {
+    if (dataText === 'host') { link.note = 'Could not start the game on this device. Close Better Chess fully, open it and try again.'; link.state = 'failed'; }
+    else if (duel && !duel.over && link.state !== 'joining') return retry();
+    else { link.note = 'Could not find that game. Check the code, and that both devices are on the same Wi-Fi.'; link.state = 'failed'; }
+    return refresh();
+  }
+  if (kind === 'open' && link.role === 'guest') { link.peer = id; say(hello()); return; }
+  if (kind === 'lost') {
+    if (id !== link.peer) return;
+    link.peer = 0; link.up = false;
+    if (link.state === 'left' || link.state === 'failed') return;
+    if (!duel) { link.note = 'The connection dropped. Try again.'; link.state = 'failed'; return refresh(); }
+    link.state = 'lost'; goneFor();
+    if (link.role === 'guest') retry();
+    return refresh();
+  }
+  if (kind !== 'line') return;
+  let m;
+  try { m = JSON.parse(dataText); } catch { return; }
+  if (!m || typeof m !== 'object') return;
+  if (link.role === 'host' && m.t === 'hello') return greet(id, m);
+  if (id !== link.peer) return;
+  if (m.t === 'no') { link.note = text(m.why, 160) || 'That game is not open.'; link.state = 'failed'; net.drop(id); return refresh(); }
+  if (m.t === 'game' && link.role === 'guest') return takeGame(m);
+  if (m.t === 'state' && duel) return hear(m);
+  if (m.t === 'bye' && duel) { link.state = 'left'; link.peer = 0; link.up = false; net.close(); if (duel.over) duel.say = `${duel.name} has left.`; else { duel.theirs.ended = true; settle(); } return show(); }
+}
+// A short drop mends itself. After this long without them, offer to end the game.
+const GONE_MS = 12000;
+function goneFor() {
+  const d = duel;
+  if (!d || d.over) return;
+  clearTimeout(d.goneTimer);
+  d.gone = false;
+  d.goneTimer = setTimeout(() => { if (duel === d && !d.over && !link.up && link.state !== 'off') { d.gone = true; if (showDuel() && !page) sound('note'); refresh(); } }, GONE_MS);
+}
+// Bring the game back on screen, for news that should not be missed.
+function show() {
+  if (duel?.over && duel.banner && (page || !showDuel()) && (duel.mine.away || page === 'home')) { duelOpen = true; flipped = duel.side === 'b'; settings.tab = 'play'; return showPage(null); }
+  refresh();
+}
+function retry() {
+  clearTimeout(link.timer);
+  link.state = 'lost';
+  link.timer = setTimeout(() => { if (link.state === 'lost' && duel) net.join(link.to, PORT); }, 2000);
+}
+// The host checks who is asking. A friend coming back to a game in progress carries on where they were.
+function greet(id, m) {
+  const no = why => { net.send(id, JSON.stringify({ t: 'no', why })); net.drop(id); };
+  if (m.v !== PROTOCOL) return no('One of you has an older Better Chess. Install the newest version on both devices.');
+  if (m.code !== link.code) { if (++link.wrong >= 20) { hangUp(); link.note = 'Too many wrong codes, so the game was closed.'; refresh(); } return no('That code does not match. Check it and try again.'); }
+  const who = { id: text(m.id, 32), name: text(m.name, 16) || 'Your friend', elo: whole(m.elo, 100, 4000) || 1000 };
+  if (duel && link.state !== 'waiting' && duel.friend !== who.id) return no('That game already has two players.');
+  if (link.peer && link.peer !== id) net.drop(link.peer);
+  Object.assign(link, { peer: id, up: true });
+  if (duel && duel.friend === who.id && (!duel.over || m.game === duel.id)) { link.state = 'on'; duel.name = who.name; sendGame(); refresh(); return; }
+  link.state = 'on';
+  newGame(who, settings.duelSet.colour === 'any' ? 'wb'[Math.random() * 2 | 0] : settings.duelSet.colour);
+}
+
+// ---------- the game ----------
+const HINT_LEVELS = { 800: 'Gentle, about 800', 1200: 'Fair, about 1200', 1600: 'Strong, about 1600', 0: 'The best move' };
+settings.name = text(settings.name, 16);
+// Every time the app opens, a friend game starts out even. Only the colour is remembered.
+settings.duelSet = { colour: settings.duelSet?.colour || 'any', offMe: [], offThem: [], hintsMe: 0, hintsThem: 0, hintLevel: 0 };
+// Pieces are taken off by row (0 is the back row, 1 the pawns) and file, so the same choice works for either colour.
+function boardWithout(offW, offB) {
+  const rows = START.split(' ')[0].split('/').map(r => [...r.replace('8', '........')]);
+  for (const [side, off] of [['w', offW], ['b', offB]])
+    for (const at of off) { const [r, f] = [at / 8 | 0, at % 8]; rows[side === 'w' ? 7 - r : r][f] = '.'; }
+  const right = (c, row, f, rook) => (rows[row][f] === rook ? c : '');
+  const castle = right('K', 7, 7, 'R') + right('Q', 7, 0, 'R') + right('k', 0, 7, 'r') + right('q', 0, 0, 'r');
+  return `${rows.map(r => r.join('').replace(/\.+/g, d => d.length)).join('/')} w ${castle || '-'} - 0 1`;
+}
+const cleanOff = off => (Array.isArray(off) ? [...new Set(off.filter(x => whole(x, 0, 15) !== null && x !== 4))] : []); // never the king
+const claims = () => ({ resign: false, away: false, ended: false, draw: null, accept: null, hints: 0, again: false });
+const cleanClaims = m => ({ resign: m?.resign === true, away: m?.away === true, ended: m?.ended === true, draw: whole(m?.draw, 0, 2000), accept: whole(m?.accept, 0, 2000), hints: whole(m?.hints, 0, 99) || 0, again: m?.again === true });
+function openDuel(spec) {
+  const fen = boardWithout(spec.off.w, spec.off.b);
+  duel = { mine: claims(), theirs: claims(), over: null, winner: null, mate: false, banner: false, say: '', change: null, leaving: null, ...spec, fen, ...replay([], fen), sans: [] };
+  duelOpen = true; hintSquares = []; selected = null; flipped = duel.side === 'b';
+  settings.tab = 'play'; saveSettings(); token++;
+}
+function newGame(who, side) {
+  const s = settings.duelSet, me = side, them = other(side);
+  openDuel({ id: 'f' + Date.now(), friend: who.id, name: who.name, elo: who.elo, side, off: { [me]: s.offMe, [them]: s.offThem }, max: { [me]: s.hintsMe, [them]: s.hintsThem }, hintLevel: s.hintLevel });
+  duel.say = opening(duel); duel.notice = termsOf(duel); duel.fresh = true;
+  keep(); sendGame(); showPage(null); sound('castle');
+}
+// What was changed for this game, in words, so that both players know before the first move.
+const PIECES = ['rook', 'knight', 'bishop', 'queen', 'king', 'bishop', 'knight', 'rook'];
+function termsOf(d) {
+  const lost = side => {
+    const names = [...d.off[side]].sort((a, b) => a - b).map(at => (at < 8 ? PIECES[at] : 'pawn')), n = {};
+    names.forEach(x => { n[x] = (n[x] || 0) + 1; });
+    const parts = Object.entries(n).map(([x, k]) => (k === 1 ? `a ${x}` : `${k} ${x}s`).replace('a queen', 'the queen'));
+    return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0];
+  };
+  const them = other(d.side), mine = d.max[d.side], theirs = d.max[them], some = n => (n ? count(n, 'hint') : 'no hints'), out = [];
+  if (d.off[d.side].length) out.push(`You start without ${lost(d.side)}.`);
+  if (d.off[them].length) out.push(`${d.name} starts without ${lost(them)}.`);
+  if (mine || theirs) out.push(mine === theirs ? `You each have ${some(mine)}.` : `You have ${some(mine)} and ${d.name} has ${some(theirs)}.`);
+  return out.length ? `This game: ${out.join(' ')}` : '';
+}
+const opening = d => `You have ${d.side === 'w' ? 'White, so you go first' : `Black, so ${d.name} goes first`}.`;
+const sendGame = () => { const d = duel; say({ t: 'game', v: PROTOCOL, id: d.id, host: { id: myId, name: settings.name, elo: friendRating().elo }, side: other(d.side), off: d.off, max: d.max, hintLevel: d.hintLevel, sans: d.sans, mine: d.mine, yours: d.theirs }); };
+function takeGame(m) {
+  const id = text(m.id, 40), sans = Array.isArray(m.sans) ? m.sans.slice(0, 2000).map(x => text(x, 10)) : [];
+  Object.assign(link, { up: true, state: 'on', note: '' });
+  if (duel?.id === id) { duel.name = text(m.host?.name, 16) || duel.name; hear({ id, sans, me: m.mine }); share(); return refresh(); } // back after a drop
+  openDuel({ id, friend: text(m.host?.id, 32), name: text(m.host?.name, 16) || 'Your friend', elo: whole(m.host?.elo, 100, 4000) || 1000, side: m.side === 'b' ? 'b' : 'w', off: { w: cleanOff(m.off?.w), b: cleanOff(m.off?.b) }, max: { w: whole(m.max?.w, 0, 99) || 0, b: whole(m.max?.b, 0, 99) || 0 }, hintLevel: m.hintLevel in HINT_LEVELS ? +m.hintLevel : 0 });
+  duel.mine = cleanClaims(m.yours); duel.theirs = cleanClaims(m.mine);
+  for (const san of sans) { const move = duel.game.fromSan(san); if (!move) break; push(move); }
+  duel.say = opening(duel); duel.notice = termsOf(duel); duel.fresh = true;
+  keep(); showPage(null); sound('castle');
+}
+const share = () => say({ t: 'state', id: duel.id, sans: duel.sans, me: duel.mine });
+const keep = () => { const d = duel; local.set('duel', d && !d.over ? { id: d.id, friend: d.friend, name: d.name, elo: d.elo, side: d.side, off: d.off, max: d.max, hintLevel: d.hintLevel, sans: d.sans, mine: d.mine, theirs: d.theirs, role: link.role, secret: link.secret, code: link.code } : null); };
+function push(m) {
+  const d = duel;
+  d.sans.push(d.game.san(m)); d.game.make(m); d.keys.push(d.game.key()); d.last = m; hintSquares = []; token++;
+}
+// What the other device says. It can only add its own legal move, and speak for its own player.
+function hear(m) {
+  const d = duel, before = d.theirs;
+  if (m.id !== d.id || !Array.isArray(m.sans)) return;
+  d.theirs = cleanClaims(m.me);
+  d.theirs.hints = Math.max(before.hints, Math.min(d.theirs.hints, d.max[other(d.side)])); // a used hint stays used
+  let moved = false;
+  if (!d.over && m.sans.length === d.sans.length + 1 && d.game.turn !== d.side && d.sans.every((x, i) => x === m.sans[i])) {
+    const move = typeof m.sans.at(-1) === 'string' && d.game.fromSan(m.sans.at(-1).slice(0, 10));
+    if (move) { push(move); d.say = ''; moved = true; }
+  }
+  const used = d.theirs.hints - before.hints;
+  if (used > 0 && !d.over) { const left = d.max[other(d.side)] - d.theirs.hints; d.notice = `${d.name} used a hint. ${left ? `${count(left, 'hint')} left.` : 'That was their last one.'}`; sound('note'); }
+  else if (moved && d.notice && !d.fresh) d.notice = '';
+  d.fresh = used > 0; // the news stays on show until the move after it
+  if (d.theirs.away !== before.away && !d.over) { d.notice = d.theirs.away ? `${d.name} has left the game for now. They can come back and carry on.` : `${d.name} is back.`; d.fresh = true; sound('note'); }
+  settle();
+  if (d.over && d.mine.again && d.theirs.again) return rematch();
+  keep(); show();
+  if (moved && showDuel() && !page && settings.tab === 'play') slide();
+  else if (moved) sound('move');
+}
+// A draw offer stands until the other player moves instead.
+const turnAt = i => (i % 2 ? 'b' : 'w');
+const offerOpen = (claim, sans, answerer) => claim.draw !== null && claim.draw <= sans.length && !sans.some((_, i) => i >= claim.draw && turnAt(i) === answerer);
+function settle() {
+  const d = duel, them = other(d.side);
+  if (d.over) return;
+  const r = d.game.result(d.keys);
+  if (r) return finishDuel(r.winner ? `${r.reason}. ${r.winner === d.side ? 'You win.' : `${d.name} wins.`}` : `Draw: ${r.reason.toLowerCase()}.`, r.winner);
+  if (d.theirs.ended) return finishDuel(`${d.name} ended the game.`, null, true);
+  if (d.mine.ended) return finishDuel('You ended the game.', null, true);
+  if (d.theirs.resign) return finishDuel(`${d.name} resigned. You win.`, d.side);
+  if (d.mine.resign) return finishDuel(`You resigned. ${d.name} wins.`, them);
+  if ((d.mine.draw !== null && d.theirs.accept === d.mine.draw) || (d.theirs.draw !== null && d.mine.accept === d.theirs.draw)) return finishDuel('Draw: agreed.', null);
+}
+function finishDuel(words, winner, unfinished = false) {
+  const d = duel, own = d.sans.filter((_, i) => turnAt(i) === d.side).length;
+  Object.assign(d, { notice: '', over: words, say: words, winner, unfinished, gone: false, mate: /^Checkmate/.test(words), banner: true, leaving: null });
+  d.unrated = unfinished ? 'it was not finished' : d.off.w.length || d.off.b.length ? 'pieces were taken off' : d.max.w !== d.max.b ? 'only one side had those hints' : own < 5 ? 'it was too short' : '';
+  if (!d.unrated) {
+    const r = friendRating(), score = winner === null ? 0.5 : winner === d.side ? 1 : 0;
+    const after = Math.max(100, Math.round(r.elo + (r.games < 10 ? 40 : 20) * (score - 1 / (1 + 10 ** ((d.elo - r.elo) / 400)))));
+    d.change = { before: r.elo, after };
+    save('progress', 'friendRating', { elo: after, games: r.games + 1, last: Date.now() });
+  }
+  if (d.sans.length) {
+    // File it under whichever opening it shares the most positions with.
+    const overlap = o => d.keys.slice(1).filter(k => bookMoves(o, o.lines.map(l => l.id), k).length).length;
+    const o = [...BOOK].sort((a, b) => overlap(b) - overlap(a))[0];
+    save('games', d.id, { date: Date.now(), opening: o.id, side: d.side, start: 0, level: levelOf(settings.level), sans: d.sans.join(' '), result: unfinished ? 'Not finished' : winner === null ? 'Draw' : winner === d.side ? 'Won' : 'Lost', hints: d.mine.hints, note: '', rating: '', friend: d.name, ...(d.off.w.length || d.off.b.length ? { fen: d.fen } : {}) });
+  }
+  local.set('duel', null);
+}
+function rematch() {
+  if (link.role !== 'host') return refresh();
+  const d = duel;
+  settings.duelSet = { ...settings.duelSet };
+  newGame({ id: d.friend, name: d.name, elo: d.elo }, other(d.side));
+}
+function duelMove(m) {
+  push(m); duel.say = ''; duel.notice = '';
+  settle(); share(); keep(); render(); slide(OWN_SLIDE_MS);
+}
+const hintsLeft = () => duel.max[duel.side] - duel.mine.hints;
+async function duelHint() {
+  const d = duel, at = d.sans.length;
+  if (!onMove || d.looking || hintsLeft() < 1) return;
+  d.mine.hints++; d.looking = true; d.say = 'Looking…';
+  share(); keep(); render(); // your friend hears about it straight away
+  const level = LEVELS[d.hintLevel];
+  const r = await think(fenOf(d.game), level ? { ...level, history: d.keys } : { maxDepth: 20, timeMs: 1500, history: d.keys, style: 'best', margin: 1 });
+  d.looking = false;
+  if (duel !== d || d.over || d.sans.length !== at) return;
+  const m = d.game.moves().find(x => uciOf(x) === r.uci);
+  hintSquares = [m.from, m.to];
+  d.say = `Hint: ${d.game.san(m)}.${level ? ` This is a hint at about ${d.hintLevel}, so check it before you trust it.` : HINT_WHY[r.why] ? ' ' + HINT_WHY[r.why] : ''}`;
+  render();
+}
+function quitDuel() {
+  say({ t: 'bye' });
+  hangUp(); duel = null; duelOpen = false; hintSquares = []; token++; local.set('duel', null);
+}
+function resumeDuel() {
+  if (!duel) {
+    const s = local.get('duel', null);
+    if (!s) return;
+    openDuel({ id: s.id, friend: s.friend, name: s.name, elo: s.elo, side: s.side, off: s.off, max: s.max, hintLevel: s.hintLevel });
+    Object.assign(duel, { mine: s.mine, theirs: s.theirs, say: 'Waiting for your friend to come back.' });
+    for (const san of s.sans) push(duel.game.fromSan(san));
+    if (net && s.role === 'host') { if (hostUp(s.secret)) link.state = 'lost'; }
+    else if (net) { const to = readCode(s.code); if (to) { joinUp(to); link.state = 'lost'; } }
+  }
+  duelOpen = true; flipped = duel.side === 'b'; settings.tab = 'play';
+  if (duel.mine.away) { duel.mine.away = false; share(); keep(); }
+  showPage(null);
+}
+const linkText = d => {
+  if (link.state === 'on') return '';
+  if (link.state === 'left') return `${esc(d.name)} has left the game.`;
+  if (d.over) return link.up ? '' : `${esc(d.name)} is no longer connected.`;
+  return link.role === 'host' ? `${link.note ? esc(link.note) : `${esc(d.name)} is not connected. They can rejoin with code <b>${spaced(link.code)}</b>.`}` : `Lost touch with ${esc(d.name)}. Trying again… <button id="dcode">Type a new code</button>`;
+};
+function renderDuel() {
+  const d = duel, mine = d.game.turn === d.side, them = other(d.side), left = hintsLeft();
+  view = { game: d.game, last: d.last };
+  onMove = !d.over && mine ? duelMove : null;
+  const offered = !d.over && offerOpen(d.theirs, d.sans, d.side) && d.no !== d.theirs.draw, waiting = !d.over && offerOpen(d.mine, d.sans, them);
+  const buttons = d.over
+    ? `<div class="game over"><button class="primary" id="dagain" ${link.up && !d.mine.again ? '' : 'disabled'}>${d.mine.again ? 'Asked…' : 'Play again'}</button><button id="dreview" ${d.sans.length ? '' : 'disabled'}>See how I played</button><button id="dleave">Leave</button></div>`
+    : `<div class="game duel${d.max[d.side] ? '' : ' two'}">${d.max[d.side] ? `<button class="primary" id="dhint" ${onMove && left > 0 && !d.looking ? '' : 'disabled'}>Hint (${left} left)</button>` : ''}<button id="ddraw" ${waiting || !link.up ? 'disabled' : ''}>${waiting ? 'Draw offered' : 'Offer draw'}</button><button id="resign">Resign</button></div>`;
+  const ask = d.leaving === 'away' ? `<div class="sure" role="group" aria-label="Are you sure?"><p>Leave this game? ${esc(d.name)} will be told.</p><button id="daway">Leave for now</button><button id="dend" class="danger">End the game</button><button id="stay">Keep playing</button></div>`
+    : d.leaving ? `<div class="sure" role="group" aria-label="Are you sure?"><p>Resign? ${esc(d.name)} wins the game.</p><button id="dyes" class="danger">Yes, resign</button><button id="stay">Keep playing</button></div>`
+    : offered ? `<div class="sure" role="group" aria-label="Draw offer"><p>${esc(d.name)} offers a draw.</p><button id="daccept">Accept</button><button id="dno">No thanks</button></div>`
+    : d.over && d.theirs.again && !d.mine.again ? `<div class="sure"><p>${esc(d.name)} wants to play again.</p></div>` : '';
+  const terms = [d.notice === termsOf(d) ? '' : esc(termsOf(d).replace('This game: ', '')), d.max.w || d.max.b ? `Hints used: you ${d.mine.hints}, ${esc(d.name)} ${d.theirs.hints}.` : 'No hints in this game.'].filter(Boolean).join(' ');
+  const news = linkText(d);
+  $('panel').innerHTML = `<div class="gamehead"><h2>You v ${esc(d.name)}</h2><span class="muted">${d.over ? 'game over' : mine ? 'Your move' : `${esc(d.name)}'s move`}</span></div>
+    ${buttons}${ask}${news ? `<p class="line off" role="status">${news}</p>` : ''}${d.notice ? `<p class="line notice" role="alert">${esc(d.notice)}</p>` : ''}
+    <div class="gamemoves">${movesHtml(d.sans.map(san => ({ san })), d.sans.length)}</div><div class="say" aria-live="polite">${esc(d.say)}</div>
+    <p class="muted status">${terms}</p><div class="row later"><button id="flip2">Flip board</button></div>`;
+  const list = document.querySelector('.gamemoves .moves');
+  if (list) list.scrollTop = list.scrollHeight;
+  const on = (id, f) => { if ($(id)) $(id).onclick = f; };
+  const tell = () => { settle(); share(); keep(); render(); };
+  on('flip2', () => $('flip').click());
+  on('dhint', duelHint);
+  on('ddraw', () => { d.mine.draw = d.sans.length; d.say = `You offered a draw. It stands until ${d.name} moves.`; tell(); });
+  on('daccept', () => { d.mine.accept = d.theirs.draw; tell(); if (d.over) sound('drawn'); });
+  on('dno', () => { d.no = d.theirs.draw; render(); });
+  on('resign', () => { d.leaving = d.leaving === 'end' ? null : 'end'; render(); $('stay')?.focus(); document.querySelector('.sure')?.scrollIntoView({ block: 'nearest' }); });
+  on('daway', () => { d.leaving = null; d.mine.away = true; share(); keep(); showPage('home'); });
+  on('dend', () => { d.mine.ended = true; tell(); });
+  on('stay', () => { d.leaving = null; render(); });
+  on('dyes', () => { d.mine.resign = true; tell(); sound('lost'); });
+  const again = () => { d.mine.again = true; d.banner = false; share(); if (d.theirs.again) rematch(); else { d.say = `Asked ${d.name} to play again.`; render(); } };
+  const look = () => { d.banner = false; duelOpen = false; settings.tab = 'review'; analyse(d.id); };
+  on('dagain', again); on('dreview', look); on('dleave', () => showPage('home'));
+  on('dcode', () => showPage('friend:join'));
+  if (d.gone && !d.over) {
+    $('boardwrap').insertAdjacentHTML('beforeend', `<div id="ending" class="draw" role="alert"><strong>${esc(d.name)} has gone</strong>
+      <span>Their app may be closed, or off the Wi-Fi.</span><span class="small">${link.role === 'host' ? `They can come back with code ${spaced(link.code)}.` : 'This device keeps trying to reach them.'}</span>
+      <div class="row"><button id="goneend">End the game</button><button id="gonewait">Keep waiting</button></div></div>`);
+    on('goneend', () => { d.mine.ended = true; tell(); }); on('gonewait', () => { d.gone = false; goneFor(); render(); });
+  }
+  if (d.over && d.banner) {
+    const kind = d.winner === null ? 'draw' : d.winner === d.side ? 'won' : 'lost', c = d.change;
+    $('boardwrap').insertAdjacentHTML('beforeend', `<div id="ending" class="${kind}" role="status"><strong>${d.mate ? 'Checkmate' : d.unfinished ? 'Game over' : kind === 'draw' ? 'Draw' : 'Game over'}</strong>
+      <span>${kind === 'won' ? 'You win!' : kind === 'lost' ? `${esc(d.name)} wins` : esc(d.over.replace(/^Draw: /, ''))}</span>
+      <span class="small">${c ? `Friends rating ${c.after >= c.before ? 'up' : 'down'} ${Math.abs(c.after - c.before)}, now ${c.after}` : `Not rated: ${esc(d.unrated)}.`}</span>
+      <div class="row">${d.sans.length ? '<button id="endreview">See how I played</button>' : ''}${link.up ? '<button id="endagain">Play again</button>' : ''}<button id="endclose">Look at the board</button></div></div>`);
+    if (d.mate) $('boardwrap').dataset.end = kind;
+    on('endreview', look); on('endagain', again); on('endclose', () => { d.banner = false; render(); });
+  }
+}
+
+// ---------- setting up ----------
+function piecePicker() {
+  const s = settings.duelSet, black = s.colour === 'b', names = ['rook', 'knight', 'bishop', 'queen', 'king', 'bishop', 'knight', 'rook'], letters = 'rnbqkbnr';
+  const cell = (who, r, f) => {
+    const list = who === 'me' ? s.offMe : s.offThem, at = r * 8 + f, gone = list.includes(at), low = r ? 'p' : letters[f], white = (who === 'me') !== black;
+    const label = `${who === 'me' ? 'Your' : "Your friend's"} ${'abcdefgh'[f]}-file ${r ? 'pawn' : names[f]}`;
+    return `<button class="pick${gone ? ' gone' : ''}" data-who="${who}" data-at="${at}" aria-pressed="${!gone}" aria-label="${label}" ${low === 'k' ? 'disabled' : ''}>${pieceSvg(white ? low.toUpperCase() : low)}</button>`;
+  };
+  const files = black ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7], row = (who, r) => files.map(f => cell(who, r, f)).join('');
+  return `<p class="side">Your friend</p><div class="picks">${row('them', 0)}${row('them', 1)}</div><div class="picks">${row('me', 1)}${row('me', 0)}</div><p class="side">You</p>`;
+}
+// The chosen setup in words, or nothing for an even game.
+function setupText() {
+  const s = settings.duelSet;
+  return termsOf({ side: 'w', name: 'Your friend', off: { w: s.offMe, b: s.offThem }, max: { w: s.hintsMe, b: s.hintsThem } }).replace('This game: ', '').replaceAll('and Your friend', 'and your friend');
+}
+function renderFriend(el, step) {
+  const s = settings.duelSet, note = link.note ? `<p class="line off" role="alert">${esc(link.note)}</p>` : '';
+  const nameBox = `<label class="field">Your name<input id="myname" maxlength="16" autocomplete="off" value="${esc(settings.name)}" placeholder="So your friend knows it's you"></label>`;
+  const named = () => { settings.name = text($('myname').value, 16) || 'Player'; saveSettings(); };
+  if (!net) {
+    el.innerHTML = head('Play a friend') + '<section><p>This needs the Better Chess app for Android on both devices, because a web page cannot connect two devices directly.</p><p class="muted">Install the app on each device, join the same Wi-Fi, and open <b>Play a friend</b> there.</p></section>';
+  } else if (step !== 'wait' && step !== 'join') {
+    const pick = (id, now, options) => `<select id="${id}">${options.map(([v, t]) => `<option value="${v}" ${String(v) === String(now) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+    const hints = [0, 1, 2, 3, 5, 10].map(n => [n, n ? count(n, 'hint') : 'No hints']), r = friendRating();
+    el.innerHTML = head('Play a friend') + `<div class="row"><button class="big" id="tojoin">Join with a friend's code</button></div>` + note + `<h3 class="or">Or start a game</h3>
+      <section><div class="picker">${nameBox}<label class="field">Your colour${pick('dcolour', s.colour, [['any', 'By chance'], ['w', 'White'], ['b', 'Black']])}</label></div></section>
+      <section><h3>Pieces</h3><p class="muted">Tap a piece to take it off, and again to put it back.</p>${piecePicker()}</section>
+      <section><h3>Hints</h3><div class="picker"><label class="field">For you${pick('hme', s.hintsMe, hints)}</label><label class="field">For your friend${pick('hthem', s.hintsThem, hints)}</label></div>
+        ${s.hintsMe || s.hintsThem ? `<label class="field">How good the hints are${pick('hlevel', s.hintLevel, Object.entries(HINT_LEVELS).sort((a, b) => (+a[0] || 9999) - (+b[0] || 9999)))}</label><p class="muted">When anyone uses a hint, the other player is told.</p>` : ''}</section>
+      <div class="getcode"><p>${setupText() ? `${setupText()} <button id="plain">Reset to even</button>` : 'Even game: all the pieces, no hints.'}</p><button class="primary big" id="getcode">Get a code</button></div>
+      <p class="muted">Two devices on the same Wi-Fi. No internet needed. Your friends rating is <b>${r.elo}</b>${r.games ? ` after ${count(r.games, 'rated game')}` : ' to start with'}. Games with pieces off, or with different hints, are not rated.</p>`;
+    const set = change => { named(); Object.assign(s, change); saveSettings(); const y = scrollY; renderPage(); scrollTo(0, y); };
+    $('tojoin').onclick = () => { named(); link.note = ''; showPage('friend:join'); };
+    $('myname').onchange = named;
+    $('dcolour').onchange = e => set({ colour: e.target.value });
+    $('hme').onchange = e => set({ hintsMe: +e.target.value });
+    $('hthem').onchange = e => set({ hintsThem: +e.target.value });
+    if ($('hlevel')) $('hlevel').onchange = e => set({ hintLevel: +e.target.value });
+    if ($('plain')) $('plain').onclick = () => { set({ offMe: [], offThem: [], hintsMe: 0, hintsThem: 0, hintLevel: 0 }); $('getcode').focus({ preventScroll: true }); };
+    el.querySelectorAll('.pick').forEach(b => b.onclick = () => {
+      const key = b.dataset.who === 'me' ? 'offMe' : 'offThem', at = +b.dataset.at, where = `[data-who=${b.dataset.who}][data-at="${at}"]`;
+      set({ [key]: s[key].includes(at) ? s[key].filter(x => x !== at) : [...s[key], at] });
+      el.querySelector(where).focus({ preventScroll: true });
+    });
+    $('getcode').onclick = () => { named(); hangUp(); if (hostUp(Math.random() * 64 | 0)) showPage('friend:wait', false); else renderPage(); };
+  } else if (step === 'wait') {
+    el.innerHTML = head('Waiting for your friend') + (link.state === 'waiting' ? `<section class="codebox"><p>Your code</p><b class="code">${spaced(link.code)}</b><p class="muted">On the other device, open Better Chess, tap <b>Play a friend</b>, then <b>Join with a friend's code</b>, and type this in.</p><p class="muted">Both devices need to be on the same Wi-Fi.</p></section><section><p><b>${setupText() ? 'Handicap game' : 'Even game'}</b><br>${setupText() || 'All the pieces, no hints.'}</p></section>` : note);
+  } else if (step === 'join') {
+    const busyNow = link.state === 'joining';
+    el.innerHTML = head('Join a game') + note + `<section>${nameBox}<label class="field">Your friend's code<input id="codein" class="code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(link.typed || '')}" placeholder="ABC 234"></label>
+      <p class="muted">Your friend sees it after tapping <b>Get a code</b>. Whoever makes the code chooses the pieces and hints.</p></section><div class="row"><button class="primary big" id="dojoin" ${busyNow ? 'disabled' : ''}>${busyNow ? 'Joining…' : 'Join'}</button></div>`;
+    $('myname').onchange = named;
+    $('codein').oninput = e => { link.typed = e.target.value; };
+    const go = () => {
+      named();
+      const to = readCode($('codein').value);
+      link.typed = $('codein').value.toUpperCase();
+      if (link.state !== 'off') hangUp();
+      if (!to) link.note = 'That code is not right. Check each letter and try again.';
+      else joinUp(to);
+      renderPage();
+    };
+    $('dojoin').onclick = go;
+    $('codein').onkeydown = $('myname').onkeydown = e => { if (e.key === 'Enter') go(); };
+  }
+}
+const savedDuel = () => (duel && !duel.over ? duel : duel ? null : local.get('duel', null));
