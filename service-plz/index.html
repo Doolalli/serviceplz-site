@@ -3,34 +3,27 @@
 <meta name="description" content="A restaurant till for Android tablets, with a floor plan, open tabs and kitchen tickets. Coming soon.">
 <link rel="icon" href="icon.png">
 <style>
-:root{--bg:#0f172a;--surface:#1e293b;--surface2:#334155;--line:#475569;--text:#f1f5f9;--muted:#a3b1c4;--accent:#22c55e}
-*{box-sizing:border-box}body{margin:0;font:18px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%;background:var(--bg);color:var(--text)}h1,h2,h3,p{margin:0}h1,h2{line-height:1.12;letter-spacing:-.02em;text-wrap:balance}a{color:inherit;text-underline-offset:3px}button{font:inherit;cursor:pointer;color:inherit}:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.wrap{max-width:1100px;margin:0 auto;padding:0 24px}footer{padding:36px 0 52px;color:var(--muted);font-size:1rem}footer .wrap{display:flex;flex-wrap:wrap;gap:10px 30px}footer span{margin-right:auto}@media(max-width:600px){.wrap{padding-left:18px;padding-right:18px}body{font-size:17px}}
-.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,560px);gap:60px;align-items:center;padding-top:48px;padding-bottom:72px}
-.top>div>img{width:150px;height:150px;border-radius:50%;display:block;margin-bottom:30px}
-h1{font-size:clamp(2.2rem,4.8vw,3.4rem);font-weight:750}
-.lead{margin-top:18px;color:#cbd5e1;max-width:29em}.soon{margin-top:22px;font-weight:700;color:#4ade80}
-.floor{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px}
-#tables{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start}
-#tables button{aspect-ratio:1.15;border:2px solid var(--line);background:var(--surface2);border-radius:12px;font-weight:700;line-height:1.3}
-#tables button.round{border-radius:50%}
-#tables button.busy{border-color:var(--accent)}
-#tables button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#05210f}
-#tables span{display:block;font-size:.95rem;font-weight:500}
-.ticket{background:#fff;color:#0f172a;border-radius:6px;padding:16px;min-height:270px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1rem;line-height:1.5}
-.ticket b{display:block;font-size:1.3rem;border-bottom:2px dashed #94a3b8;padding-bottom:8px;margin-bottom:10px}
-.ticket p{margin:0}.ticket small{display:block;font-size:.92rem;padding-left:1.4em;color:#475569}
-.facts{background:#172135;padding:68px 0}
-h2{font-size:clamp(1.7rem,3.2vw,2.3rem)}
-dl{display:grid;grid-template-columns:1fr 1fr;gap:30px 64px;margin:34px 0 0}
-dt{font-weight:700;font-size:1.12rem}dd{margin:6px 0 0;color:#cbd5e1}
-@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr);gap:34px;padding-top:32px;padding-bottom:48px}dl{grid-template-columns:minmax(0,1fr)}.facts{padding:48px 0}}
-@media(max-width:480px){.floor{grid-template-columns:minmax(0,1fr)}#tables{grid-template-columns:repeat(4,1fr);gap:8px}#tables button{aspect-ratio:1;font-size:.95rem;padding:2px}#tables span{font-size:.8rem}.ticket{min-height:220px}}
+:root{--bg:#0f172a;--band:#1e293b;--surface:#334155;--line:#475569;--text:#f1f5f9;--soft:#cbd5e1;--muted:#a3b1c4;--accent:#22c55e;--on:#08210f;--shade:rgba(0,0,0,.8)}
+*{box-sizing:border-box}body{margin:0;font:18px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%;background:var(--bg);color:var(--text)}h1,h2,h3,p{margin:0}h1,h2{line-height:1.12;letter-spacing:-.02em;text-wrap:balance}a{color:inherit;text-underline-offset:3px}button{font:inherit;cursor:pointer;color:inherit}:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.wrap{max-width:1180px;margin:0 auto;padding:0 24px}footer{padding:36px 0 52px;color:var(--muted);font-size:1rem}footer .wrap{display:flex;flex-wrap:wrap;gap:10px 30px}footer span{margin-right:auto}
+.top{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:20px 56px;align-items:center;padding-top:44px;padding-bottom:64px}
+.logo{display:block;height:auto;margin-bottom:28px}
+h1{font-size:clamp(2.1rem,3.6vw,2.9rem);font-weight:750}.lead{margin-top:16px;color:var(--soft)}.soon{margin-top:20px;font-weight:700;color:var(--accent)}
+.device{background:#15181d;border-radius:clamp(16px,2.6vw,30px);padding:clamp(8px,1.5vw,18px);box-shadow:0 24px 50px -20px var(--shade)}
+.device img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;border-radius:clamp(6px,1vw,10px)}.device img[hidden]{display:none}
+.views{display:flex;gap:10px;margin-top:18px}
+.views button{flex:1;min-height:54px;padding:8px 10px;line-height:1.2;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:700}
+.views button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.say{margin-top:14px;min-height:3.1em;color:var(--soft)}
+.facts{background:var(--band);border-block:1px solid var(--line);padding:64px 0}h2{font-size:clamp(1.7rem,3.2vw,2.3rem)}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:30px 64px;margin:34px 0 0}dt{font-weight:700;font-size:1.12rem}dd{margin:6px 0 0;color:var(--soft)}
+@media(max-width:900px){.top{grid-template-columns:minmax(0,1fr);padding-top:32px;padding-bottom:44px}}
+@media(max-width:600px){.wrap{padding-left:18px;padding-right:18px}body{font-size:17px}.device{margin:0 -8px}.device img{aspect-ratio:1/1;object-position:var(--at,left)}dl{grid-template-columns:minmax(0,1fr)}.facts{padding:46px 0}.views button{font-size:1rem}}.logo{border-radius:50%}.device{background:#05080f;border:1px solid #3b4a61}
 </style></head><body><main>
-<div class="wrap top"><div><img src="logo.webp" width="440" height="440" alt="Service Plz lite"><h1>Run the whole room from a tablet</h1>
-<p class="lead">Service Plz is a restaurant till for Android tablets. Draw your floor plan, open a tab on a table, and send the order to the kitchen.</p><p class="soon">Coming soon</p></div>
-<section class="floor" aria-label="Tap a table to see its order"><div id="tables"></div><div class="ticket" id="ticket" aria-live="polite"></div></section></div>
+<div class="wrap top"><div><img class="logo" src="logo.webp" width="140" height="140" alt="Service Plz Lite"><h1>Run the whole room from a tablet</h1><p class="lead">Service Plz is a restaurant till for Android tablets. Draw your own floor plan, open a tab on a table, and send the order to the kitchen.</p><p class="soon">Coming soon</p></div>
+<div><div class="device"><img src="floor.webp" width="1920" height="1200" alt="The floor plan: eight numbered tables with their chairs and booths, a bar with three stools, and a list of open tabs" style="--at:left"><img src="order.webp" width="1920" height="1200" alt="Table 4: menu categories and main courses to tap, with the order and its total beside them" style="--at:right" hidden><img src="tickets.webp" width="1920" height="1200" alt="Kitchen tickets for tables and collections, with each dish ticked off as it is made" style="--at:left" hidden></div>
+<div class="views" role="group" aria-label="Screens from the app"><button aria-pressed="true">Floor plan</button><button aria-pressed="false">Taking an order</button><button aria-pressed="false">Kitchen tickets</button></div><p class="say" aria-live="polite">Your room as it really is, with chairs, booths and the bar. Each table changes colour as its order moves along.</p></div></div>
 <section class="facts"><div class="wrap"><h2>What you need for table service</h2><dl>
-<div><dt>Floor plan</dt><dd>Lay out your own tables and see which ones are open.</dd></div>
+<div><dt>Floor plan</dt><dd>Lay out your own tables, chairs, booths and bar.</dd></div>
 <div><dt>Open tabs</dt><dd>Keep a tab running for a table or at the bar, and settle up at the end.</dd></div>
 <div><dt>Kitchen tickets</dt><dd>Orders appear as tickets for the kitchen, with any notes for the chef.</dd></div>
 <div><dt>Every kind of order</dt><dd>Table service, bar tabs, takeaway, collection and delivery in one place.</dd></div>
@@ -39,7 +32,6 @@ dt{font-weight:700;font-size:1.12rem}dd{margin:6px 0 0;color:#cbd5e1}
 </dl></div></section></main>
 <footer><div class="wrap"><span>Service Plz</span><a href="../">Our other apps</a><a href="mailto:tablettill.app@gmail.com">tablettill.app@gmail.com</a></div></footer>
 <script>
-const $=i=>document.getElementById(i),T=[['Table 1',2,0],['Table 2',4,[['2 Soup of the day'],['1 Fish and chips','No peas'],['1 Steak pie']]],['Table 3',2,[['1 Mushroom risotto'],['1 Caesar salad','Dressing on the side']]],['Table 4',6,0]];let at=1;
-function draw(f){$('tables').innerHTML=T.map((t,i)=>'<button data-i="'+i+'" aria-pressed="'+(i===at)+'" class="'+(t[1]<3?'round ':'')+(t[2]?'busy':'')+'">'+t[0]+'<span>'+(t[2]?'Open tab':'Free')+'</span></button>').join('');const t=T[at];$('ticket').innerHTML='<b>'+t[0]+'</b>'+(t[2]?t[2].map(x=>'<p>'+x[0]+(x[1]?'<small>'+x[1]+'</small>':'')+'</p>').join(''):'<p>Free. Seats '+t[1]+'.</p>');if(f)$('tables').children[at].focus()}
-$('tables').onclick=e=>{const b=e.target.closest('button');if(b){at=+b.dataset.i;draw(1)}};draw();
+const say=["Your room as it really is, with chairs, booths and the bar. Each table changes colour as its order moves along.","Tap a table to open its tab, then tap dishes to add them. The running total stays in view.","The kitchen sees every order as a ticket and marks each dish as it goes. Collections sit alongside the tables."],b=[...document.querySelectorAll('.views button')],im=document.querySelectorAll('.device img');
+b.forEach((x,i)=>x.onclick=()=>{b.forEach((y,j)=>{y.setAttribute('aria-pressed',i===j);im[j].hidden=i!==j});document.querySelector('.say').textContent=say[i]});
 </script></body></html>
