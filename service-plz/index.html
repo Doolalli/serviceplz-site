@@ -30,7 +30,7 @@ dl{display:grid;grid-template-columns:1fr 1fr;gap:30px 64px;margin:34px 0 0}dt{f
 <div><dt>Reports</dt><dd>See how the day went when you close up.</dd></div>
 <div><dt>Staff permissions</dt><dd>Everyone signs in with a PIN, and you decide what each person can do.</dd></div>
 </dl></div></section></main>
-<footer><div class="wrap"><span>Service Plz</span><a href="../">Our other apps</a><a href="mailto:tablettill.app@gmail.com">tablettill.app@gmail.com</a></div></footer>
+<footer><div class="wrap"><span>Service Plz</span><a href="../">Our other apps</a></div></footer>
 <script>
 const say=["Your room as it really is, with chairs, booths and the bar. Each table changes colour as its order moves along.","Tap a table to open its tab, then tap dishes to add them. The running total stays in view.","The kitchen sees every order as a ticket and marks each dish as it goes. Collections sit alongside the tables."],b=[...document.querySelectorAll('.views button')],im=document.querySelectorAll('.device img');
 b.forEach((x,i)=>x.onclick=()=>{b.forEach((y,j)=>{y.setAttribute('aria-pressed',i===j);im[j].hidden=i!==j});document.querySelector('.say').textContent=say[i]});

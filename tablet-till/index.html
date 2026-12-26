@@ -30,7 +30,7 @@ dl{display:grid;grid-template-columns:1fr 1fr;gap:30px 64px;margin:34px 0 0}dt{f
 <div><dt>Close the day</dt><dd>Finish your shift, then start fresh when you next open.</dd></div>
 <div><dt>Receipts if you want them</dt><dd>It can print to compatible network receipt printers, but you don't need one to make a sale.</dd></div>
 </dl></div></section></main>
-<footer><div class="wrap"><span>Tablet Till, by Service Plz</span><a href="https://sites.google.com/view/tablet-till/home">Privacy policy</a><a href="../">Our other apps</a><a href="mailto:tablettill.app@gmail.com">tablettill.app@gmail.com</a></div></footer>
+<footer><div class="wrap"><span>Tablet Till, by Service Plz</span><a href="https://sites.google.com/view/tablet-till/home">Privacy policy</a><a href="../">Our other apps</a></div></footer>
 <script>
 const say=["Tap what they're buying. The sale and the total build up on the right.","Enter what you were handed and it tells you the change to give."],b=[...document.querySelectorAll('.views button')],im=document.querySelectorAll('.device img');
 b.forEach((x,i)=>x.onclick=()=>{b.forEach((y,j)=>{y.setAttribute('aria-pressed',i===j);im[j].hidden=i!==j});document.querySelector('.say').textContent=say[i]});
