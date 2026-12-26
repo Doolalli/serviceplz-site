@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Wine Down: learn wine the fun way</title>
+<meta name="description" content="A wine study game with quizzes, a globe of wine regions and lessons that teach you what the quizzes ask.">
+<link rel="icon" href="icon.png">
+<style>
+:root{--bg:#f3eee1;--band:#ebe3d5;--surface:#e6dccb;--line:#cdbfa9;--text:#45301f;--soft:#5e4a38;--muted:#78634f;--accent:#823131;--on:#faf6ec;--shade:rgba(90,50,30,.5)}
+*{box-sizing:border-box}body{margin:0;font:18px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%;background:var(--bg);color:var(--text)}h1,h2,h3,p{margin:0}h1,h2{line-height:1.12;letter-spacing:-.02em;text-wrap:balance}a{color:inherit;text-underline-offset:3px}button{font:inherit;cursor:pointer;color:inherit}:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.wrap{max-width:1180px;margin:0 auto;padding:0 24px}footer{padding:36px 0 52px;color:var(--muted);font-size:1rem}footer .wrap{display:flex;flex-wrap:wrap;gap:10px 30px}footer span{margin-right:auto}
+.top{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:20px 56px;align-items:center;padding-top:44px;padding-bottom:64px}
+.logo{display:block;height:auto;margin-bottom:28px}
+h1{font-size:clamp(2.1rem,3.6vw,2.9rem);font-weight:750}.lead{margin-top:16px;color:var(--soft)}.soon{margin-top:20px;font-weight:700;color:var(--accent)}
+.device{background:#15181d;border-radius:clamp(16px,2.6vw,30px);padding:clamp(8px,1.5vw,18px);box-shadow:0 24px 50px -20px var(--shade)}
+.device img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;border-radius:clamp(6px,1vw,10px)}.device img[hidden]{display:none}
+.views{display:flex;gap:10px;margin-top:18px}
+.views button{flex:1;min-height:54px;padding:8px 10px;line-height:1.2;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:700}
+.views button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.say{margin-top:14px;min-height:3.1em;color:var(--soft)}
+.facts{background:var(--band);border-block:1px solid var(--line);padding:64px 0}h2{font-size:clamp(1.7rem,3.2vw,2.3rem)}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:30px 64px;margin:34px 0 0}dt{font-weight:700;font-size:1.12rem}dd{margin:6px 0 0;color:var(--soft)}
+@media(max-width:900px){.top{grid-template-columns:minmax(0,1fr);padding-top:32px;padding-bottom:44px}}
+@media(max-width:600px){.wrap{padding-left:18px;padding-right:18px}body{font-size:17px}.device{margin:0 -8px}.device img{aspect-ratio:1/1;object-position:var(--at,left)}dl{grid-template-columns:minmax(0,1fr)}.facts{padding:46px 0}.views button{font-size:1rem}}h1,h2,dt{font-family:Georgia,"Times New Roman",serif}h1,h2{color:#823131}.logo{width:200px}.device{background:#5a3a24}.go{display:inline-block;padding:13px 26px;border-radius:8px;background:#823131;color:#faf6ec;text-decoration:none}.go:hover{background:#6a2626}
+</style></head><body><main>
+<div class="wrap top"><div><img class="logo" src="logo.webp" width="560" height="628" alt="Wine Down"><h1>Learn wine the fun way</h1><p class="lead">Wine Down is a wine study game. The quizzes find out what you don't know, and the School teaches it.</p><p class="soon"><a class="go" href="https://winedown.onrender.com/">Play Wine Down</a></p></div>
+<div><div class="device"><img src="globe.webp" width="1920" height="1200" alt="A globe with the world's wine regions outlined and producers marked as dots" style="--at:center"><img src="quiz.webp" width="1920" height="1200" alt="A quiz asking you to locate South Africa on a globe with the labels hidden" style="--at:center" hidden><img src="school.webp" width="1920" height="1200" alt="The School, with subjects such as How to Taste, Climate and Terroir, and The Classic Grapes" style="--at:center" hidden></div>
+<div class="views" role="group" aria-label="Screens from the app"><button aria-pressed="true">Explore</button><button aria-pressed="false">Map quiz</button><button aria-pressed="false">The School</button></div><p class="say" aria-live="polite">Spin the globe and dive into any region, from a whole country down to a single village.</p></div></div>
+<section class="facts"><div class="wrap"><h2>From first glass to expert</h2><dl>
+<div><dt>Four levels</dt><dd>Start with countries and key grapes, and work up to single estates.</dd></div>
+<div><dt>Real borders</dt><dd>Every solid line on the map is a real boundary, so you learn where places actually are.</dd></div>
+<div><dt>Tasting practice</dt><dd>Pick out the aromas and flavours each wine is known for.</dd></div>
+<div><dt>Blind deduction</dt><dd>Read a tasting note and work out what is in the glass.</dd></div>
+</dl></div></section></main>
+<footer><div class="wrap"><span>Wine Down</span><span class="credit">Map data © OpenStreetMap contributors, Wine Australia, UC Davis Library and INAO</span><a href="../">Our other apps</a></div></footer>
+<script>
+const say=["Spin the globe and dive into any region, from a whole country down to a single village.","The labels come off and you find the place yourself.","Lessons on tasting, terroir, grapes and regions, for everything the quizzes assume you know."],b=[...document.querySelectorAll('.views button')],im=document.querySelectorAll('.device img');
+b.forEach((x,i)=>x.onclick=()=>{b.forEach((y,j)=>{y.setAttribute('aria-pressed',i===j);im[j].hidden=i!==j});document.querySelector('.say').textContent=say[i]});
+</script></body></html>

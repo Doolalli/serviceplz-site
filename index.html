@@ -1,26 +1,29 @@
 <!DOCTYPE html>
-<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Better Chess, Tablet Till and Service Plz</title>
-<meta name="description" content="Three Android apps: a chess openings trainer, a simple offline till, and a till for restaurants.">
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Better Chess, Tablet Till, Service Plz and Wine Down</title>
+<meta name="description" content="A chess openings trainer, a simple offline till, a till for restaurants and a wine study game.">
 <link rel="icon" href="service-plz/icon.png">
 <style>
 :root{--bg:#fff;--text:#1f242b;--muted:#5f6873;--accent:#2f4f73}
-*{box-sizing:border-box}body{margin:0;font:18px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%;background:var(--bg);color:var(--text)}h1,h2,h3,p{margin:0}h1,h2{line-height:1.12;letter-spacing:-.02em;text-wrap:balance}a{color:inherit;text-underline-offset:3px}button{font:inherit;cursor:pointer;color:inherit}:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.wrap{max-width:1100px;margin:0 auto;padding:0 24px}footer{padding:36px 0 52px;color:var(--muted);font-size:1rem}footer .wrap{display:flex;flex-wrap:wrap;gap:10px 30px}footer span{margin-right:auto}@media(max-width:600px){.wrap{padding-left:18px;padding-right:18px}body{font-size:17px}}
+*{box-sizing:border-box}body{margin:0;font:18px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%;background:var(--bg);color:var(--text)}h1,h2,h3,p{margin:0}h1,h2{line-height:1.12;letter-spacing:-.02em;text-wrap:balance}a{color:inherit;text-underline-offset:3px}button{font:inherit;cursor:pointer;color:inherit}:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.wrap{max-width:1240px;margin:0 auto;padding:0 24px}footer{padding:36px 0 52px;color:var(--muted);font-size:1rem}footer .wrap{display:flex;flex-wrap:wrap;gap:10px 30px}footer span{margin-right:auto}@media(max-width:600px){.wrap{padding-left:18px;padding-right:18px}body{font-size:17px}}
 h1{font-size:clamp(1.9rem,4vw,2.8rem);padding:44px 0 30px}
-.apps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
-.apps a{display:flex;flex-direction:column;align-items:center;text-align:center;padding:36px 26px 30px;border-radius:14px;text-decoration:none}
-.logo{height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;margin-bottom:26px}
+.apps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.apps a{display:flex;flex-direction:column;align-items:center;text-align:center;padding:32px 20px 28px;border-radius:14px;text-decoration:none}
+.logo{height:280px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;margin-bottom:26px}
 .logo img{display:block;max-width:100%;height:auto}
 .apps strong{margin-top:auto;padding-top:20px;font-weight:650}
 .apps a:hover strong,.apps a:focus-visible strong{text-decoration:underline;text-underline-offset:4px}
 .chess{background:#c9dff0;color:#17264f}.chess .icon{border-radius:22%}
 .till{background:#f5f1e8;color:#1f1a12;border:1px solid #d2c8b5}.till strong{color:#0f5d29}
 .plz{background:#0f172a;color:#f1f5f9}.plz strong{color:#4ade80}.plz img{border-radius:50%}
-@media(max-width:860px){.apps{grid-template-columns:minmax(0,1fr)}.apps a{padding:30px 22px 26px}.logo{height:auto;margin-bottom:20px}h1{padding:30px 0 22px}}
+.wine{background:#efe3c8;color:#45301f;border:1px solid #d8c6a0}.wine strong{color:#823131}
+@media(max-width:1080px){.apps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.apps{grid-template-columns:minmax(0,1fr)}.apps a{padding:30px 22px 26px}.logo{height:auto;margin-bottom:20px}h1{padding:30px 0 22px}}
 main{padding-bottom:48px}
 </style></head><body><main class="wrap"><h1>Choose an app</h1>
 <div class="apps">
-<a class="chess" href="better-chess/"><div class="logo"><img class="icon" src="better-chess/logo.webp" width="210" height="210" alt=""><img src="better-chess/wordmark.png" width="250" height="33" alt="Better Chess"></div><p>Learn chess openings move by move, then play them against the computer.</p><strong>See Better Chess</strong></a>
+<a class="chess" href="better-chess/"><div class="logo"><img class="icon" src="better-chess/logo.webp" width="210" height="210" alt=""><img src="better-chess/wordmark.png" width="250" height="33" alt="Better Chess"></div><p>Learn chess openings move by move, then play them against the computer.</p><strong>Play it free</strong></a>
 <a class="till" href="tablet-till/"><div class="logo"><img src="tablet-till/logo.webp" width="300" height="238" alt="Tablet Till"></div><p>An offline till for shops, market stalls, pop-ups and cafes.</p><strong>Coming soon. See how it works</strong></a>
 <a class="plz" href="service-plz/"><div class="logo"><img src="service-plz/logo.webp" width="280" height="280" alt="Service Plz Lite"></div><p>A till for restaurants, with a floor plan, open tabs and kitchen tickets.</p><strong>Coming soon. See what it does</strong></a>
+<a class="wine" href="wine-down/"><div class="logo"><img src="wine-down/logo.webp" width="241" height="270" alt="Wine Down"></div><p>A wine study game, with quizzes, a globe of wine regions and lessons.</p><strong>See Wine Down</strong></a>
 </div></main>
 </body></html>
