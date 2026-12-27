@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Service Plz: a till for restaurants</title>
-<meta name="description" content="A restaurant till for Android tablets, with a floor plan, open tabs and kitchen tickets. Coming soon.">
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Service Plz: designed by managers, built for service</title>
+<meta name="description" content="A till for pubs, bars, cafés, restaurants, hotels and takeaways, made by people who have managed busy venues. Coming soon.">
 <link rel="icon" href="icon.png">
 <style>
 :root{--bg:#0f172a;--band:#1e293b;--surface:#334155;--line:#475569;--text:#f1f5f9;--soft:#cbd5e1;--muted:#a3b1c4;--accent:#22c55e;--on:#08210f;--shade:rgba(0,0,0,.8)}
@@ -17,19 +17,20 @@ h1{font-size:clamp(2.1rem,3.6vw,2.9rem);font-weight:750}.lead{margin-top:16px;co
 .facts{background:var(--band);border-block:1px solid var(--line);padding:64px 0}h2{font-size:clamp(1.7rem,3.2vw,2.3rem)}
 dl{display:grid;grid-template-columns:1fr 1fr;gap:30px 64px;margin:34px 0 0}dt{font-weight:700;font-size:1.12rem}dd{margin:6px 0 0;color:var(--soft)}
 @media(max-width:900px){.top{grid-template-columns:minmax(0,1fr);padding-top:32px;padding-bottom:44px}}
-@media(max-width:600px){.wrap{padding-left:18px;padding-right:18px}body{font-size:17px}.device{margin:0 -8px}.device img{aspect-ratio:1/1;object-position:var(--at,left)}dl{grid-template-columns:minmax(0,1fr)}.facts{padding:46px 0}.views button{font-size:1rem}}.logo{border-radius:50%}.device{background:#05080f;border:1px solid #3b4a61}
+@media(max-width:600px){.wrap{padding-left:18px;padding-right:18px}body{font-size:17px}.device{margin:0 -8px}.device img{aspect-ratio:1/1;object-position:var(--at,left)}dl{grid-template-columns:minmax(0,1fr)}.facts{padding:46px 0}.views button{font-size:1rem}}h1 span{display:block}.close{padding:72px 0}.close p{max-width:62ch;margin-top:18px;color:var(--soft);font-size:1.15rem}.close .tip{color:var(--text);font-weight:700}footer{border-top:1px solid var(--line)}.logo{border-radius:50%}.device{background:#05080f;border:1px solid #3b4a61}
 </style></head><body><main>
-<div class="wrap top"><div><img class="logo" src="logo.webp" width="140" height="140" alt="Service Plz"><h1>Run your whole restaurant from a tablet</h1><p class="lead">Service Plz is a restaurant till for Android tablets. Draw your own floor plan, open a tab on a table, and send the order to the kitchen.</p><p class="soon">Coming soon</p></div>
+<div class="wrap top"><div><img class="logo" src="logo.webp" width="140" height="140" alt="Service Plz"><h1><span>Designed by managers.</span> <span>Built for service.</span></h1><p class="lead">Service Plz is a till made by people who have actually managed busy venues. It's for pubs, bars, cafés, restaurants, hotels and takeaways, with front of house and kitchen both understood.</p><p class="soon">Coming soon</p></div>
 <div><div class="device"><img src="floor.webp" width="1920" height="1200" alt="The floor plan: eight numbered tables with their chairs and booths, a bar with three stools, and a list of open tabs" style="--at:left"><img src="order.webp" width="1920" height="1200" alt="Table 4: menu categories and main courses to tap, with the order and its total beside them" style="--at:right" hidden><img src="tickets.webp" width="1920" height="1200" alt="Kitchen tickets for tables and collections, with each dish ticked off as it is made" style="--at:left" hidden></div>
 <div class="views" role="group" aria-label="Screens from the app"><button aria-pressed="true">Floor plan</button><button aria-pressed="false">Taking an order</button><button aria-pressed="false">Kitchen tickets</button></div><p class="say" aria-live="polite">Your room as it really is, with chairs, booths and the bar. Each table changes colour as its order moves along.</p></div></div>
-<section class="facts"><div class="wrap"><h2>What you need for table service</h2><dl>
+<section class="facts"><div class="wrap"><h2>Less time on the till, more time with customers</h2><dl>
 <div><dt>Floor plan</dt><dd>Lay out your own tables, chairs, booths and bar.</dd></div>
 <div><dt>Open tabs</dt><dd>Keep a tab running for a table or at the bar, and settle up at the end.</dd></div>
 <div><dt>Kitchen tickets</dt><dd>Orders appear as tickets for the kitchen, with any notes for the chef.</dd></div>
 <div><dt>Every kind of order</dt><dd>Table service, bar tabs, takeaway, collection and delivery in one place.</dd></div>
 <div><dt>Reports</dt><dd>See how the day went when you close up.</dd></div>
 <div><dt>Staff permissions</dt><dd>Everyone signs in with a PIN, and you decide what each person can do.</dd></div>
-</dl></div></section></main>
+</dl></div></section>
+<section class="close"><div class="wrap"><h2>You work hard enough already</h2><p>We keep our prices fair because we'd rather earn your recommendation than maximise your bill. In hospitality, the best compliment is a recommendation.</p><p class="tip">That's the tip we're working for.</p></div></section></main>
 <footer><div class="wrap"><span>Service Plz</span><a href="../">Our other apps</a></div></footer>
 <script>
 const say=["Your room as it really is, with chairs, booths and the bar. Each table changes colour as its order moves along.","Tap a table to open its tab, then tap dishes to add them. The running total stays in view.","The kitchen sees every order as a ticket and marks each dish as it goes. Collections sit alongside the tables."],b=[...document.querySelectorAll('.views button')],im=document.querySelectorAll('.device img');
