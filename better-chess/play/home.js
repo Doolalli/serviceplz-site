@@ -1,5 +1,5 @@
 // The logo at the start, the home page, the menu, settings and about.
-const VERSION = '1.43';
+const VERSION = '1.45';
 const DO = {
   learn: ['P', 'Learn', 'Openings, move by move', 'Learn an opening'],
   play: ['K', 'Play a game', 'Against the computer', 'Play a game'],
