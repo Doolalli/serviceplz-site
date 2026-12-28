@@ -443,12 +443,12 @@ function renderFriend(el, step) {
       + (mates.length ? `<section><h3>Your friends</h3><div class="mates">${mates.map(([id, f]) => `<div class="mate"><button class="who" data-mate="${esc(id)}"><b>${esc(f.name)}</b><span>${esc(scoreWith(f))}</span><span>Rated ${f.elo}, last played ${ago(f.seen)}</span></button>${f.pair ? `<button class="primary" data-call="${esc(id)}" aria-label="Play ${esc(f.name)}">Play</button>` : ''}</div>`).join('')}</div></section>` : '')
       + `<h3 class="or">${mates.length ? 'Set up the game, or invite someone new' : 'Or start a game'}</h3>
       <section>${nameBox}<h3>You play</h3>${chips('colour', [['any', 'By chance'], ['w', 'White'], ['b', 'Black']], s.colour, 'Your colour')}
-        ${wifi ? `<h3>How to connect</h3>${chips('via', [['web', 'Online play'], ['wifi', 'Local network play']], via, 'How to connect')}` : ''}</section>
+        ${wifi ? `<h3>How to connect</h3>${chips('via', [['web', 'Online play'], ['wifi', 'Local network play']], via, 'How to connect')}${via === 'wifi' ? '<p class="muted">Android only. Both devices need the app and the same Wi-Fi.</p>' : ''}` : ''}</section>
       <section><h3>Pieces</h3><p class="muted">Tap a piece to take it off, and again to put it back.</p>${piecePicker()}</section>
       <section><h3>Hints for you</h3>${chips('hme', hints, s.hintsMe, 'Hints for you')}<h3>Hints for your friend</h3>${chips('hthem', hints, s.hintsThem, 'Hints for your friend')}
         ${s.hintsMe || s.hintsThem ? `<h3>How good the hints are</h3>${chips('hlevel', Object.entries(HINT_LEVELS).sort((a, b) => (+a[0] || 9999) - (+b[0] || 9999)), s.hintLevel, 'How good the hints are')}<p class="muted">When anyone uses a hint, the other player is told.</p>` : ''}</section>
       <div class="getcode"><p>${setupText() ? `${setupText()} <button id="plain">Reset to even</button>` : 'Even game: all the pieces, no hints.'}</p><button class="primary big" id="getcode">Get a code</button></div>
-      <p class="muted">${via === 'web' ? `Your name, friends rating and moves pass through our server to your friend. We do not keep them. ${POLICY}` : 'Local network play: both devices on the same Wi-Fi. No internet needed.'}</p>
+      <p class="muted">${via === 'web' ? `Your name, friends rating and moves pass through our server to your friend. We do not keep them. ${POLICY}` : 'No internet needed. Your name, friends rating and moves go straight to your friend\'s device.'}</p>
       <p class="muted">Your friends rating is <b>${r.elo}</b>${r.games ? ` after ${count(r.games, 'rated game')}` : ' to start with'}. Games with pieces off, or with different hints, are not rated.</p>`;
     const set = change => { named(); Object.assign(s, change); saveSettings(); const y = scrollY; renderPage(); scrollTo(0, y); };
     $('tojoin').onclick = () => { named(); link.note = ''; showPage('friend:join'); };
@@ -469,7 +469,7 @@ function renderFriend(el, step) {
     el.innerHTML = head(f ? `Waiting for ${esc(f.name)}` : 'Waiting for your friend') + (link.state !== 'waiting' && link.state !== 'joining' ? note
       : !link.ready ? `<section class="codebox" role="status"><p>Connecting…</p>${slow}</section>`
       : f ? `<section class="codebox" role="status"><p>Ask ${esc(f.name)} to open <b>Play a friend</b> and tap your name.</p><p class="muted">The game starts as soon as they do. Keep this page open.</p></section>${setup}`
-      : `<section class="codebox"><p>Your code</p><b class="code">${spaced(link.code)}</b>${link.via === 'web' && canShare() ? '<p><button class="primary big" id="sharecode">Send it to your friend</button></p><p class="muted" id="shared" role="status"></p>' : ''}<p class="muted">On the other device, open Better Chess, tap <b>Play a friend</b>, then <b>Join with a friend's code</b>, and type this in.</p><p class="muted">${link.via === 'web' ? 'Keep this page open until they join.' : 'Both devices need to be on the same Wi-Fi.'}</p></section>${setup}`);
+      : `<section class="codebox"><p>Your code</p><b class="code">${spaced(link.code)}</b>${link.via === 'web' && canShare() ? '<p><button class="primary big" id="sharecode">Send it to your friend</button></p><p class="muted" id="shared" role="status"></p>' : ''}<p class="muted">On the other device, open Better Chess, tap <b>Play a friend</b>, then <b>Join with a friend's code</b>, and type this in.</p><p class="muted">${link.via === 'web' ? 'Keep this page open until they join.' : 'Local network play, on Android only. Both devices need to be on the same Wi-Fi.'}</p></section>${setup}`);
     if ($('sharecode')) $('sharecode').onclick = shareCode;
   } else if (step === 'join') {
     const busyNow = link.state === 'joining';
