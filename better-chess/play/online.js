@@ -46,6 +46,15 @@ const online = (() => {
     send: (id, line) => put('send', id, line),
     drop(id) { if (want?.[0] === 'host') { put('drop', id); if (peers.delete(id)) setTimeout(() => tell('lost', id)); } else { want = null; drop(); peers = new Set(); } },
     close() { want = null; peers = new Set(); drop(); wifi?.keepAwake?.(false); },
+    // Which of these friends' private rooms has someone waiting in it? Answers null if the server cannot be reached.
+    waiting: codes => new Promise(done => {
+      let w;
+      try { w = new WebSocket(RELAY); } catch { return done(null); }
+      const end = x => { clearTimeout(late); done(x); w.close(); }, late = setTimeout(() => end(null), DIAL_MS);
+      w.onopen = () => w.send(JSON.stringify(['waiting', codes.slice(0, 100)]));
+      w.onmessage = e => { try { const m = JSON.parse(e.data); if (m[0] === 'waiting' && Array.isArray(m[1])) end(m[1]); } catch { /* a heartbeat */ } };
+      w.onclose = () => end(null);
+    }),
     // Called when Play a friend opens, so that a sleeping server is up by the time it is needed.
     wake() { if (ws || Date.now() - woken < 300000) return; woken = Date.now(); try { const w = new WebSocket(RELAY); w.onopen = () => w.close(); } catch { /* offline */ } }
   };

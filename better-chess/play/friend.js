@@ -81,6 +81,25 @@ function meet(who, more = {}) {
   const old = friends()[who.id] || { won: 0, drawn: 0, lost: 0 };
   save('progress', 'friends', { ...friends(), [who.id]: { ...old, name: who.name, elo: who.elo, seen: Date.now(), ...more } });
 }
+// While Play a friend is open, look now and then for a friend who is waiting for us in our private room.
+let looking = 0, lookupOn = false, callers = new Set();
+function showCallers() {
+  document.querySelectorAll('[data-waiting]').forEach(e => { const on = callers.has(e.dataset.waiting); e.textContent = on ? 'Waiting to play you now' : ''; e.closest('.mate').classList.toggle('calling', on); });
+}
+async function lookForCallers() {
+  clearTimeout(looking);
+  if (page !== 'friend' || lookupOn) return;
+  const pairs = Object.entries(friends()).filter(([, f]) => f.pair);
+  if (!pairs.length) return online.wake();
+  if (!document.hidden) {
+    lookupOn = true;
+    const open = await online.waiting(pairs.map(([, f]) => f.pair));
+    lookupOn = false;
+    if (open) callers = new Set(pairs.filter(([, f]) => open.includes(f.pair)).map(([id]) => id));
+    showCallers();
+  }
+  clearTimeout(looking); looking = setTimeout(lookForCallers, 8000);
+}
 function forget(id) { const all = { ...friends() }; delete all[id]; save('progress', 'friends', all); }
 const cleanPair = x => (typeof x === 'string' && /^[2-9A-HJKMNP-Z]{24}$/.test(x) ? x : '');
 const ago = at => { const n = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 864e5); return n < 1 ? 'today' : n === 1 ? 'yesterday' : n < 14 ? `${n} days ago` : new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
@@ -410,9 +429,10 @@ function setupText() {
   return termsOf({ side: 'w', name: 'Your friend', off: { w: s.offMe, b: s.offThem }, max: { w: s.hintsMe, b: s.hintsThem } }).replace('This game: ', '').replaceAll('and Your friend', 'and your friend');
 }
 const JOIN_LINK = 'https://serviceplz.uk/better-chess/play/#join=';
+const CALL_LINK = 'https://serviceplz.uk/better-chess/play/#friend=';
 const canShare = () => !!(wifi?.share || navigator.share || navigator.clipboard);
 async function shareCode() {
-  const words = `Play me at Better Chess. Open ${JOIN_LINK}${link.code} or type the code ${spaced(link.code)} in the app.`;
+  const words = friends()[link.calling] ? `${settings.name || 'Your friend'} has challenged you to a game of Better Chess! Open Better Chess, tap Play a friend, then tap Play next to ${settings.name || 'their name'}. If you play in your browser, use this link: ${CALL_LINK}${myId}` : `Play me at Better Chess. Open ${JOIN_LINK}${link.code} or type the code ${spaced(link.code)} in the app.`;
   if (wifi?.share) return wifi.share(words);
   try { if (navigator.share) return await navigator.share({ text: words }); await navigator.clipboard.writeText(words); $('shared').textContent = 'Copied. Paste it to your friend.'; } catch { /* closed without sending */ }
 }
@@ -438,16 +458,15 @@ function renderFriend(el, step) {
     };
   } else if (step !== 'wait' && step !== 'join') {
     const hints = [0, 1, 2, 3, 5].map(n => [n, n || 'None']), r = friendRating(), via = wifi && s.via === 'wifi' ? 'wifi' : 'web';
-    if (via === 'web') online.wake();
-    el.innerHTML = head('Play a friend') + `<div class="row"><button class="big" id="tojoin">Join with a friend's code</button></div>` + note
-      + (mates.length ? `<section><h3>Your friends</h3><div class="mates">${mates.map(([id, f]) => `<div class="mate"><button class="who" data-mate="${esc(id)}"><b>${esc(f.name)}</b><span>${esc(scoreWith(f))}</span><span>Rated ${f.elo}, last played ${ago(f.seen)}</span></button>${f.pair ? `<button class="primary" data-call="${esc(id)}" aria-label="Play ${esc(f.name)}">Play</button>` : ''}</div>`).join('')}</div></section>` : '')
-      + `<h3 class="or">${mates.length ? 'Set up the game, or invite someone new' : 'Or start a game'}</h3>
+    el.innerHTML = head('Play a friend') + note
+      + (mates.length ? `<section><h3>Your friends</h3><div class="mates">${mates.map(([id, f]) => `<div class="mate"><button class="who" data-mate="${esc(id)}"><b>${esc(f.name)}</b><span>${esc(scoreWith(f))}</span><span>Rated ${f.elo}, last played ${ago(f.seen)}</span><span class="now" role="status" data-waiting="${esc(id)}"></span></button>${f.pair ? `<button class="primary" data-call="${esc(id)}" aria-label="Play ${esc(f.name)}">Play</button>` : ''}</div>`).join('')}</div></section>` : '')
+      + `<h3 class="or">Set up your game</h3>
       <section>${nameBox}<h3>You play</h3>${chips('colour', [['any', 'By chance'], ['w', 'White'], ['b', 'Black']], s.colour, 'Your colour')}
         ${wifi ? `<h3>How to connect</h3>${chips('via', [['web', 'Online play'], ['wifi', 'Local network play']], via, 'How to connect')}${via === 'wifi' ? '<p class="muted">Android only. Both devices need the app and the same Wi-Fi.</p>' : ''}` : ''}</section>
       <section><h3>Pieces</h3><p class="muted">Tap a piece to take it off, and again to put it back.</p>${piecePicker()}</section>
       <section><h3>Hints for you</h3>${chips('hme', hints, s.hintsMe, 'Hints for you')}<h3>Hints for your friend</h3>${chips('hthem', hints, s.hintsThem, 'Hints for your friend')}
         ${s.hintsMe || s.hintsThem ? `<h3>How good the hints are</h3>${chips('hlevel', Object.entries(HINT_LEVELS).sort((a, b) => (+a[0] || 9999) - (+b[0] || 9999)), s.hintLevel, 'How good the hints are')}<p class="muted">When anyone uses a hint, the other player is told.</p>` : ''}</section>
-      <div class="getcode"><p>${setupText() ? `${setupText()} <button id="plain">Reset to even</button>` : 'Even game: all the pieces, no hints.'}</p><button class="primary big" id="getcode">Get a code</button></div>
+      <div class="getcode"><p>${setupText() ? `${setupText()} <button id="plain">Reset to even</button>` : 'Even game: all the pieces, no hints.'}</p><div class="two"><button class="primary big" id="getcode">Start a game</button><button class="big" id="tojoin">Join a friend's game</button></div></div>
       <p class="muted">${via === 'web' ? `Your name, friends rating and moves pass through our server to your friend. We do not keep them. ${POLICY}` : 'No internet needed. Your name, friends rating and moves go straight to your friend\'s device.'}</p>
       <p class="muted">Your friends rating is <b>${r.elo}</b>${r.games ? ` after ${count(r.games, 'rated game')}` : ' to start with'}. Games with pieces off, or with different hints, are not rated.</p>`;
     const set = change => { named(); Object.assign(s, change); saveSettings(); const y = scrollY; renderPage(); scrollTo(0, y); };
@@ -455,6 +474,7 @@ function renderFriend(el, step) {
     $('myname').onchange = named;
     bindChips(el, { colour: v => { named(); s.colour = v; }, via: v => { named(); s.via = v; link.note = ''; }, hme: v => { named(); s.hintsMe = +v; }, hthem: v => { named(); s.hintsThem = +v; }, hlevel: v => { named(); s.hintLevel = +v; } });
     el.querySelectorAll('[data-mate]').forEach(b => b.onclick = () => { named(); showPage('friend:who-' + b.dataset.mate); });
+    showCallers(); lookForCallers();
     el.querySelectorAll('[data-call]').forEach(b => b.onclick = () => { named(); callFriend(b.dataset.call); });
     if ($('plain')) $('plain').onclick = () => { set({ offMe: [], offThem: [], hintsMe: 0, hintsThem: 0, hintLevel: 0 }); $('getcode').focus({ preventScroll: true }); };
     el.querySelectorAll('.pick').forEach(b => b.onclick = () => {
@@ -468,14 +488,14 @@ function renderFriend(el, step) {
     const slow = '<p class="muted">The first time can take up to a minute.</p>';
     el.innerHTML = head(f ? `Waiting for ${esc(f.name)}` : 'Waiting for your friend') + (link.state !== 'waiting' && link.state !== 'joining' ? note
       : !link.ready ? `<section class="codebox" role="status"><p>Connecting…</p>${slow}</section>`
-      : f ? `<section class="codebox" role="status"><p>Ask ${esc(f.name)} to open <b>Play a friend</b> and tap your name.</p><p class="muted">The game starts as soon as they do. Keep this page open.</p></section>${setup}`
-      : `<section class="codebox"><p>Your code</p><b class="code">${spaced(link.code)}</b>${link.via === 'web' && canShare() ? '<p><button class="primary big" id="sharecode">Send it to your friend</button></p><p class="muted" id="shared" role="status"></p>' : ''}<p class="muted">On the other device, open Better Chess, tap <b>Play a friend</b>, then <b>Join with a friend's code</b>, and type this in.</p><p class="muted">${link.via === 'web' ? 'Keep this page open until they join.' : 'Local network play, on Android only. Both devices need to be on the same Wi-Fi.'}</p></section>${setup}`);
+      : f ? `<section class="codebox" role="status">${canShare() ? `<p><button class="primary big" id="sharecode">Send ${esc(f.name)} a challenge</button></p><p class="muted" id="shared" role="status"></p>` : ''}<p>If ${esc(f.name)} opens <b>Play a friend</b>, they will see that you are waiting.</p><p class="muted">The game starts as soon as they tap Play. Come back to this page after sending.</p></section>${setup}`
+      : `<section class="codebox"><p>Your code</p><b class="code">${spaced(link.code)}</b>${link.via === 'web' && canShare() ? '<p><button class="primary big" id="sharecode">Send it to your friend</button></p><p class="muted" id="shared" role="status"></p>' : ''}<p class="muted">On the other device, open Better Chess, tap <b>Play a friend</b>, then <b>Join a friend's game</b>, and type this in.</p><p class="muted">${link.via === 'web' ? 'Keep this page open until they join.' : 'Local network play, on Android only. Both devices need to be on the same Wi-Fi.'}</p></section>${setup}`);
     if ($('sharecode')) $('sharecode').onclick = shareCode;
   } else if (step === 'join') {
     const busyNow = link.state === 'joining';
     online.wake();
-    el.innerHTML = head('Join a game') + note + `<section>${nameBox}<label class="field">Your friend's code<input id="codein" class="code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(link.typed || '')}" placeholder="ABC 2345"></label>
-      <p class="muted">Your friend sees it after tapping <b>Get a code</b>. Whoever makes the code chooses the pieces and hints.</p><p class="muted">Your name, friends rating and moves are sent to your friend. Online, they pass through our server, which does not keep them. ${POLICY}</p></section><div class="row"><button class="primary big" id="dojoin" ${busyNow ? 'disabled' : ''}>${busyNow ? 'Joining…' : 'Join'}</button></div>`;
+    el.innerHTML = head('Join a friend\'s game') + note + `<section>${nameBox}<label class="field">Your friend's code<input id="codein" class="code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(link.typed || '')}" placeholder="ABC 2345"></label>
+      <p class="muted">Your friend sees it after tapping <b>Start a game</b>. Whoever starts the game chooses the pieces and hints.</p><p class="muted">Your name, friends rating and moves are sent to your friend. Online, they pass through our server, which does not keep them. ${POLICY}</p></section><div class="row"><button class="primary big" id="dojoin" ${busyNow ? 'disabled' : ''}>${busyNow ? 'Joining…' : 'Join'}</button></div>`;
     $('myname').onchange = named;
     $('codein').oninput = e => { link.typed = e.target.value; };
     const go = () => {

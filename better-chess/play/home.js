@@ -1,5 +1,5 @@
 // The logo at the start, the home page, the menu, settings and about.
-const VERSION = '1.46';
+const VERSION = '1.47';
 const DO = {
   learn: ['P', 'Learn', 'Openings, move by move', 'Learn an opening'],
   play: ['K', 'Play a game', 'Against the computer', 'Play a game'],
@@ -283,6 +283,13 @@ $('homelogo').onclick = () => showPage('home');
 
 // A friend's link opens the website straight on the join page. The code sits after the #, so it is never sent to the website.
 (() => {
+  const from = (location.hash.match(/^#friend=([\w-]{1,32})$/) || [])[1];
+  if (from) {
+    history.replaceState(null, '', location.pathname + location.search);
+    if (friends()[from]?.pair) return callFriend(from);
+    link.note = 'This browser does not know that friend yet. If you play in the app, open it and tap Play a friend. Otherwise ask them for a new code.';
+    return showPage('friend');
+  }
   const code = readCode((location.hash.match(/^#join=([\w ]{6,12})$/) || [])[1] || '');
   if (!code) return;
   history.replaceState(null, '', location.pathname + location.search);
