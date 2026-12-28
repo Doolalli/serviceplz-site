@@ -1011,8 +1011,8 @@ function renderPlay() {
       if (n >= 0) rewind(n, 'Taken back. Try something else.');
     };
     if ($('toline')) $('toline').onclick = () => {
-      const left = leftOpening({ opening: p.o.id, sans: p.sans.join(' '), side: p.side, start: p.start });
-      rewind(left.ply, left.by === 'you' ? `Back on the line. Play ${left.book} here.` : 'Back on the line.');
+      const { away } = openingTrack(p);
+      rewind(away.ply, away.by === 'you' ? `Back on the line. Play ${away.book.san} here.` : 'Back on the line.');
     };
   }
 }
@@ -1043,16 +1043,52 @@ function liveText(p) {
   const now = level ? `${p.over ? 'You played like' : 'Playing like'} about <b>${level}</b>${withHints(p.hints)}${n < 8 ? ' <span class="muted">(early guess)</span>' : ''}` : p.judging ? 'Rating your moves…' : p.over ? 'Too few moves of your own to rate this game' : 'Your level appears after four moves of your own outside the opening';
   return p.change ? now : `${now} · your rating <b>${myRating().elo}</b>`;
 }
-// Where the game stands against the lesson line, always on show, with a way back if it was left.
+// How closely a game has followed its line. One mark for each of your moves: on the chosen line, on another
+// known line of the same opening, or off them all. `state` is where the game stands now.
+function openingTrack(p) {
+  const all = p.o.lines.map(l => l.id), g = new Game(), marks = [], mine = i => (i % 2 ? 'b' : 'w') === p.side;
+  const pick = l => l.find(x => x.line.id === p.line) || l[0];
+  let line = null, away = null, state = null, i = 0;
+  for (; !state; i++) {
+    const known = bookMoves(p.o, all, g.key()), chosen = known.filter(x => p.lines.includes(x.line.id)), best = chosen.length ? chosen : known;
+    if (!known.length) { state = 'done'; break; }
+    line = pick(best).line;
+    if (chosen.length) away = null;
+    if (i >= p.sans.length) { state = chosen.length ? 'on' : 'side'; break; }
+    const m = g.fromSan(p.sans[i]), same = l => l.filter(x => x.uci === uciOf(m)), hit = same(chosen)[0] || same(known)[0];
+    const turn = { by: mine(i) ? 'you' : 'computer', ply: i, move: (i >> 1) + 1, san: p.sans[i], book: pick(best) };
+    if (!hit) { state = 'off'; away = turn; }
+    else if (chosen.length && !same(chosen).length) away = turn;
+    if (mine(i)) marks.push(!hit ? 'off' : p.lines.includes(hit.line.id) ? 'on' : 'side');
+    g.make(m);
+  }
+  const total = Math.max(marks.length, line ? line.plies.filter((_, i) => mine(i)).length : 0);
+  return { marks, total, state, away, line };
+}
+// The words that go with it, with the reason for the line move and a way back if you left.
 function lineStatus(p) {
   if (p.over) return '';
   if (p.o === FREE) { const o = openingOf(p.sans); return o ? `<p class="line on">Opening: <b>${esc(o.name)}</b></p>` : ''; }
-  const all = p.o.lines.map(l => l.id), key = p.game.key();
-  const on = [...bookMoves(p.o, p.lines, key), ...bookMoves(p.o, all, key)][0];
-  if (on) return `<p class="line on">On the line: <b>${esc(on.line.label)}</b>, move ${(p.sans.length >> 1) + 1} of ${Math.ceil(on.line.plies.length / 2)}</p>`;
-  const left = leftOpening({ opening: p.o.id, sans: p.sans.join(' '), side: p.side, start: p.start });
-  if (!left) return '<p class="line">The lesson line is finished. The computer now plays its own moves.</p>';
-  return `<div class="line off"><p>${left.by === 'you' ? 'You' : 'The computer'} left the line on move ${left.move} with <b>${esc(left.san)}</b>. The line move was <b>${esc(left.book)}</b>. The computer now plays its own moves.</p><button id="toline">Go back to the line</button></div>`;
+  const { state, away, line } = openingTrack(p);
+  if (state === 'on') return `<p class="line on">On the line: <b>${esc(line.label)}</b></p>`;
+  if (state === 'done') return '<p class="line">The lesson line is finished. The computer now plays its own moves.</p>';
+  if (!away) return `<p class="line on">Another line of this opening: <b>${esc(line.label)}</b></p>`;
+  const { by, move, san, book } = away, why = by === 'you' ? whyOf(book) : '', who = by === 'you' ? 'You' : 'The computer';
+  const said = state === 'side'
+    ? `${who} played <b>${esc(san)}</b> on move ${move}, which is another known line: ${esc(line.label)}. Your line goes <b>${esc(book.san)}</b>.`
+    : `${who} left the line on move ${move} with <b>${esc(san)}</b>. The line move was <b>${esc(book.san)}</b>.`;
+  return `<div class="line off"><p>${said}${why ? ' ' + esc(why) : ''}${state === 'off' ? ' The computer now plays its own moves.' : ''}</p><button id="toline">Go back to the line</button></div>`;
+}
+// The second bar under the board: a step for each of your moves in the line, filled as you play them.
+function showTrack() {
+  const p = play, box = $('track');
+  box.hidden = settings.tab !== 'play' || !p || showDuel() || p.o === FREE;
+  document.body.classList.toggle('tracked', !box.hidden);
+  if (box.hidden) return;
+  const { marks, total, state, away } = openingTrack(p), n = marks.filter(x => x !== 'off').length;
+  $('trackbar').innerHTML = Array.from({ length: total }, (_, i) => `<i class="${marks[i] === 'side' ? 'alt' : marks[i] || ''}"></i>`).join('');
+  $('tracktext').textContent = state === 'off' ? `${away.by === 'you' ? 'Left' : 'Computer left'} on move ${away.move}`
+    : state === 'done' ? 'Line finished' : `${state === 'on' ? 'On the line' : 'Another line'}, ${n} of ${total}`;
 }
 const idAt = (p, n) => p.sans.slice(0, n).join(' ');
 async function evalAt(p, game, id) {
@@ -1294,6 +1330,7 @@ function render() {
   drawBoard();
   showMove();
   showGauge();
+  showTrack();
   showAds();
 }
 function openTab(tab) {
