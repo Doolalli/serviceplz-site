@@ -1,13 +1,13 @@
 // The logo at the start, the home page, the menu, settings and about.
-const VERSION = '1.45';
+const VERSION = '1.46';
 const DO = {
   learn: ['P', 'Learn', 'Openings, move by move', 'Learn an opening'],
   play: ['K', 'Play a game', 'Against the computer', 'Play a game'],
-  friend: ['p', 'Play a friend', 'On the same Wi-Fi'],
+  friend: ['p', 'Play a friend', 'Online or local network'],
   puzzles: ['Q', 'Puzzles', 'Find the winning move'],
   review: ['R', 'My progress', 'Your rating, your games and what to work on']
 };
-const DOORS = Object.entries(DO).filter(([k]) => k !== (WEB ? 'friend' : 'review')); // the website cannot link two devices
+const DOORS = Object.entries(DO).filter(([k]) => k !== 'review');
 const MENU_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 const COG = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="6.200" stroke-width="2"/><circle cx="12" cy="12" r="2.200" stroke-width="1.800"/><g stroke-width="3">' + [0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M12 2.500v3" transform="rotate(${a} 12 12)"/>`).join('') + '</g></svg>';
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -246,7 +246,7 @@ function renderPage() {
   } else {
     el.innerHTML = head('About') + `<section><p><b>Better Chess</b> helps you learn chess openings inside out: watch a line explained, play it from memory, solve puzzles from it, then use it in a real game.</p>
       <p>Inside are ${BOOK.length} openings with ${BOOK.reduce((n, o) => n + o.lines.length, 0)} variations, ${PUZZLES.length + PATTERNS.length} puzzles.</p>
-      <p>The computer opponent was made for this app and plays at up to about ${ELOS.at(-1)}. Ratings are estimates, so treat them as a guide.</p></section><section><h3>Privacy</h3><p>Better Chess has no accounts. Your games and progress are saved only for you, and we never receive them.${STORE ? ' The free version shows adverts from Google, which receives some information about your device to show them. Unlocking removes them.' : ' There are no adverts and no tracking.'}${WEB ? '' : ' When you play a friend, the name you type and your moves go straight to their device over your Wi-Fi.'}</p>${STORE || WEB ? '<p><a href="https://serviceplz.uk/better-chess/privacy.html" target="_blank" rel="noopener">Read the full privacy policy</a></p>' : ''}<p class="muted">Version ${VERSION}</p><p class="muted">The walkthrough voice was recorded with Kokoro, a free voice generator (Apache 2.0 licence).</p></section>`;
+      <p>The computer opponent was made for this app and plays at up to about ${ELOS.at(-1)}. Ratings are estimates, so treat them as a guide.</p></section><section><h3>Privacy</h3><p>Better Chess has no accounts. Your games and progress are saved only for you, and we never receive them.${STORE ? ' The free version shows adverts from Google, which receives some information about your device to show them. Unlocking removes them.' : ' There are no adverts and no tracking.'} When you play a friend online, the name you type, your friends rating and your moves pass through our server to their device. The server does not keep them. Your friends list is saved only on your device.</p><p><a href="https://serviceplz.uk/better-chess/privacy.html" target="_blank" rel="noopener">Read the full privacy policy</a></p><p class="muted">Version ${VERSION}</p><p class="muted">The walkthrough voice was recorded with Kokoro, a free voice generator (Apache 2.0 licence).</p></section>`;
   }
   el.querySelectorAll('[data-do]').forEach(b => b.onclick = () => goTo(b.dataset.do));
   el.querySelectorAll('[data-page]').forEach(b => b.onclick = () => showPage(b.dataset.page));
@@ -254,7 +254,7 @@ function renderPage() {
 }
 
 $('menu').innerHTML = `<div class="menuhead"><img class="word" src="wordmark.png" alt="Better Chess"><button id="menuclose" aria-label="Close menu">✕</button></div>
-  <button data-to="home">Home</button><hr>${Object.entries(DO).filter(([k]) => !WEB || k !== 'friend').map(([k, [, name]]) => `<button data-to="${k}">${name}</button>`).join('')}<hr><button data-to="settings">${COG} Settings</button><button data-to="about">About</button>`;
+  <button data-to="home">Home</button><hr>${Object.entries(DO).map(([k, [, name]]) => `<button data-to="${k}">${name}</button>`).join('')}<hr><button data-to="settings">${COG} Settings</button><button data-to="about">About</button>`;
 document.querySelectorAll('.menubtn').forEach(b => { b.innerHTML = MENU_ICON; b.onclick = () => $('menu').showModal(); });
 $('menuclose').onclick = () => $('menu').close();
 $('menu').onclick = e => {
@@ -279,4 +279,12 @@ $('homelogo').onclick = () => showPage('home');
   setTimeout(() => sound('tick'), 480);
   setTimeout(() => sound('move'), 1050);
   setTimeout(end, 1900);
+})();
+
+// A friend's link opens the website straight on the join page. The code sits after the #, so it is never sent to the website.
+(() => {
+  const code = readCode((location.hash.match(/^#join=([\w ]{6,12})$/) || [])[1] || '');
+  if (!code) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  link.typed = code.code; showPage('friend:join');
 })();

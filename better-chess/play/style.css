@@ -324,3 +324,6 @@ summary .muted{font-size:14px;font-weight:400;flex-basis:100%;padding-left:20px}
   .fit .pickbar{padding-top:5px;padding-bottom:5px}
   .fit #boardwrap{width:min(100%,max(210px,calc(100vh - 425px)));width:min(100%,max(210px,calc(100dvh - 425px)))}
 }
+/* friends list */
+.mates{display:grid;gap:8px}.mate{display:flex;gap:8px;align-items:stretch}.mate .who{flex:1;min-width:0;text-align:left;display:grid;gap:1px;padding:10px 14px}.mate .who b{font-size:17px}.mate .who span{color:var(--muted);font-size:14px;overflow-wrap:anywhere}.mate>.primary{min-width:84px;font-size:17px}
+.gamelist{display:grid;gap:8px}
