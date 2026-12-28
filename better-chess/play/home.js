@@ -1,5 +1,5 @@
 // The logo at the start, the home page, the menu, settings and about.
-const VERSION = '1.48';
+const VERSION = '1.49';
 const DO = {
   learn: ['P', 'Learn', 'Openings, move by move', 'Learn an opening'],
   play: ['K', 'Play a game', 'Against the computer', 'Play a game'],
@@ -26,6 +26,7 @@ function showPage(next, keep = true) {
   else { trail = []; $('page').innerHTML = ''; render(); }
   scrollTo(0, 0);
   showAds();
+  showAsk();
 }
 const goBack = () => { const to = trail.length ? trail.pop() : 'home'; showPage(to === null && landing() ? 'home' : to, false); };
 // The phone's Back button. False means there is nothing left to go back to.
@@ -243,6 +244,14 @@ function renderPage() {
     $('setsound').onchange = e => { settings.sound = e.target.checked; saveSettings(); sound('move'); };
     $('setvoice').onchange = e => { settings.voice = e.target.checked; saveSettings(); };
     $('setrate').onchange = e => { settings.rate = +e.target.value; saveSettings(); };
+  } else if (kind === 'family') {
+    const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), android = /Android/.test(navigator.userAgent);
+    el.innerHTML = head('Put Better Chess on your home screen') + `<section>${homeScreen.done ? '<p role="status"><b>Done.</b> Open Better Chess from its picture on your home screen.</p>'
+      : apple ? `<ol class="steps"><li>Tap <b>Share</b> ${SHARE_ICON} in your browser. If you can't see it, tap <b>•••</b> first.</li><li>Scroll down and tap <b>Add to Home Screen</b>. It may be under <b>View More</b>.</li><li>Tap <b>Add</b>.</li></ol>`
+      : homeScreen.ask ? '<button class="primary big" id="addhome">Add to home screen</button>'
+      : android ? '<ol class="steps"><li>Tap the three dots <b>⋮</b> at the top of your browser.</li><li>Tap <b>Add to Home screen</b>, or <b>Install app</b>.</li><li>Tap <b>Add</b> or <b>Install</b>.</li></ol>'
+      : '<p>Open this page on your phone or tablet, then tap <b>Neki\'s family</b> in the menu there.</p>'}</section>${apple && !homeScreen.done ? '<p class="muted">Do this before you start playing. On an iPhone or iPad, the home screen version keeps its own games and friends.</p>' : ''}`;
+    if ($('addhome')) $('addhome').onclick = addToHome;
   } else {
     el.innerHTML = head('About') + `<section><p><b>Better Chess</b> helps you learn chess openings inside out: watch a line explained, play it from memory, solve puzzles from it, then use it in a real game.</p>
       <p>Inside are ${BOOK.length} openings with ${BOOK.reduce((n, o) => n + o.lines.length, 0)} variations, ${PUZZLES.length + PATTERNS.length} puzzles.</p>
@@ -253,8 +262,25 @@ function renderPage() {
   el.querySelectorAll('[data-back]').forEach(b => b.onclick = goBack);
 }
 
+// A temporary button on the website for the family: it puts Better Chess on the home screen. Android can ask in one tap;
+// Apple does not allow that, so an iPhone or iPad gets the steps.
+const SHARE_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" role="img" aria-label="(a square with an arrow pointing up)" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 6.500 12 3l4 3.500M8 10H5v11h14V10h-3"/></svg>';
+const homeScreen = { ask: null, done: false };
+addEventListener('beforeinstallprompt', e => { if (!WEB) return; e.preventDefault(); homeScreen.ask = e; if (page === 'family') renderPage(); });
+addEventListener('appinstalled', () => { homeScreen.ask = null; homeScreen.done = true; if (page === 'family') renderPage(); });
+async function addToHome() {
+  const e = homeScreen.ask;
+  if (!e) return showPage('family');
+  homeScreen.ask = null; // the browser allows each request to be used once
+  e.prompt();
+  const { outcome } = await e.userChoice;
+  if (outcome === 'accepted') homeScreen.done = true;
+  showPage('family', page !== 'family');
+}
+const onHomeScreen = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
 $('menu').innerHTML = `<div class="menuhead"><img class="word" src="wordmark.png" alt="Better Chess"><button id="menuclose" aria-label="Close menu">✕</button></div>
-  <button data-to="home">Home</button><hr>${Object.entries(DO).map(([k, [, name]]) => `<button data-to="${k}">${name}</button>`).join('')}<hr><button data-to="settings">${COG} Settings</button><button data-to="about">About</button>`;
+  <button data-to="home">Home</button><hr>${Object.entries(DO).map(([k, [, name]]) => `<button data-to="${k}">${name}</button>`).join('')}<hr><button data-to="settings">${COG} Settings</button><button data-to="about">About</button>${WEB && !onHomeScreen ? '<hr><button data-to="family">Neki\'s family</button>' : ''}`;
 document.querySelectorAll('.menubtn').forEach(b => { b.innerHTML = MENU_ICON; b.onclick = () => $('menu').showModal(); });
 $('menuclose').onclick = () => $('menu').close();
 $('menu').onclick = e => {
@@ -263,6 +289,7 @@ $('menu').onclick = e => {
   if (!to) return;
   $('menu').close();
   if (DO[to]) goTo(to);
+  else if (to === 'family') addToHome();
   else showPage(to);
 };
 $('homelogo').onclick = () => showPage('home');

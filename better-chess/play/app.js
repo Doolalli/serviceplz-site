@@ -1332,6 +1332,7 @@ function render() {
   showGauge();
   showTrack();
   showAds();
+  showAsk();
 }
 function openTab(tab) {
   stopWatch();
