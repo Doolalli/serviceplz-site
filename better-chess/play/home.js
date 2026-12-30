@@ -1,5 +1,5 @@
 // The logo at the start, the home page, the menu, settings and about.
-const VERSION = '1.49';
+const VERSION = '1.50';
 const DO = {
   learn: ['P', 'Learn', 'Openings, move by move', 'Learn an opening'],
   play: ['K', 'Play a game', 'Against the computer', 'Play a game'],
@@ -232,15 +232,14 @@ function renderPage() {
     const o = openingById(settings.opening);
     el.innerHTML = head(`Why play the ${esc(o.name).replace(/^The /, '')}?`) + `<section><p>${esc(o.idea)}</p><p>${esc(STORY[o.id])}</p><p>${esc(DEEP[o.id])}</p></section>`;
   } else if (kind === 'settings') {
-    const looks = [['wood', 'Wooden board', 'Stone pieces'], ['stone', 'Stone board', 'Wooden pieces']], now = settings.look === 'stone' ? 'stone' : 'wood', rate = settings.rate || 1;
-    el.innerHTML = head('Settings') + `<section><h3>Board</h3><div class="looks" role="radiogroup" aria-label="Board">${looks.map(([k, name, what]) => `<button role="radio" aria-checked="${k === now}" data-look="${k}"><span class="swatch ${k}" aria-hidden="true">${['q', 'p', 'P', 'Q'].map(p => `<i>${pieceSvg(p, k)}</i>`).join('')}</span><b>${name}</b><span class="muted">${what}</span></button>`).join('')}</div></section>
+    const rate = settings.rate || 1;
+    el.innerHTML = head('Settings') + `
       <section>${levelSlider(settings.level)}<p class="muted status">Used for every game. The computer plays the opening properly at any strength.${play && !play.over ? ' Your current game changes from the computer\'s next move, and your rating uses the weakest strength you played.' : ''}</p></section>
       <section><label class="check"><input type="checkbox" id="setsound" ${settings.sound === false ? '' : 'checked'}> Soft sounds when pieces move</label>
       <label class="check"><input type="checkbox" id="setvoice" ${settings.voice === false ? '' : 'checked'}> Spoken walkthroughs</label>
       <label class="field">Walkthrough speed<select id="setrate">${RATES.map(x => `<option value="${x}" ${x === rate ? 'selected' : ''}>${x}×</option>`).join('')}</select></label></section>${STORE && !owned && STORE.choices() ? '<section><button id="adchoices">Change my advert choices</button></section>' : ''}`;
     if ($('adchoices')) $('adchoices').onclick = () => STORE.changeChoices();
     bindLevel(() => { if (play && !play.over) { play.level = settings.level; saveCurrent(play); } });
-    el.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { settings.look = b.dataset.look; saveSettings(); showLook(); renderPage(); el.querySelector(`[data-look=${settings.look}]`).focus(); });
     $('setsound').onchange = e => { settings.sound = e.target.checked; saveSettings(); sound('move'); };
     $('setvoice').onchange = e => { settings.voice = e.target.checked; saveSettings(); };
     $('setrate').onchange = e => { settings.rate = +e.target.value; saveSettings(); };

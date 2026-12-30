@@ -17,17 +17,15 @@ const SHAPES = {
   q: body(20.5, 5) + '<path d="M16 17L11.900 7.900L18.600 11.900L22.500 4.800L26.400 11.900L33.100 7.900L29 17Z"/>' + bar(16.2, 15.5, 2.5) + bar(18.5, 20, 2.9) + '<circle class="b" cx="11.300" cy="6.800" r="2.300"/><circle class="b" cx="33.700" cy="6.800" r="2.300"/><circle class="b" cx="22.500" cy="3.900" r="2.500"/>',
   k: body(20.5, 5) + '<path d="M21 9V6.300H18.200V3.700H21V1H24V3.700H26.800V6.300H24V9Z"/><path d="M16 17C13.200 13.200 12.300 11.200 12.800 9.500Q22.500 5.800 32.200 9.500C32.700 11.200 31.800 13.200 29 17Z"/>' + bar(16.2, 15.5, 2.5) + bar(18.5, 20, 2.9)
 };
-// Light and dark, in marble and in wood: shades from left to right, then a ball's from lit to shaded, then the edge.
+// White and navy, like the logo: shades from left to right, then a ball's from lit to shaded, then the edge.
 const LOOKS = {
-  'stone-w': [['#b4bac5', '#f1f3f6', '#ffffff', '#e6e9ee', '#9fa7b5'], ['#ffffff', '#eef0f4', '#a3abb9'], '#17264f'],
-  'stone-b': [['#07143c', '#213a7c', '#3a57a3', '#0f225c', '#030a26'], ['#7a95d6', '#172f72', '#030a26'], '#dce7fb'],
-  'wood-w': [['#b98243', '#ecc88a', '#fce6bb', '#e2b775', '#a36c31'], ['#fff0cf', '#e8c081', '#a36c31'], '#3d220c'],
-  'wood-b': [['#2a1206', '#6b3a1c', '#8a5230', '#4a240f', '#1a0a03'], ['#b07a52', '#55290f', '#1a0a03'], '#f6e3c4']
+  'piece-w': [['#b4bac5', '#f1f3f6', '#ffffff', '#e6e9ee', '#9fa7b5'], ['#ffffff', '#eef0f4', '#a3abb9'], '#17264f'],
+  'piece-b': [['#07143c', '#213a7c', '#3a57a3', '#0f225c', '#030a26'], ['#7a95d6', '#172f72', '#030a26'], '#dce7fb']
 };
 document.body.insertAdjacentHTML('beforeend', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(LOOKS).map(([k, [side, ball]]) =>
   `<linearGradient id="${k}">${side.map((c, i) => `<stop offset="${[0, 0.22, 0.4, 0.7, 1][i]}" stop-color="${c}"/>`).join('')}</linearGradient><radialGradient id="${k}-ball" cx=".38" cy=".3" r=".75">${ball.map((c, i) => `<stop offset="${[0, 0.45, 1][i]}" stop-color="${c}"/>`).join('')}</radialGradient>`).join('')}</defs></svg>`);
-function pieceSvg(p, board = settings.look) {
-  const look = `${board === 'stone' ? 'wood' : 'stone'}-${p !== p.toLowerCase() ? 'w' : 'b'}`, edge = LOOKS[look][2];
+function pieceSvg(p) {
+  const look = `piece-${p !== p.toLowerCase() ? 'w' : 'b'}`, edge = LOOKS[look][2];
   const parts = (SHAPES[p.toLowerCase()] + BASE).replace(/class="b"/g, `fill="url(#${look}-ball)"`).replace(/class="l"/g, 'fill="none" stroke-width="1.3"').replace(/class="e"/g, `fill="${edge}" stroke="none"`);
   return `<svg viewBox="1 0 43.5 43.5" aria-hidden="true"><ellipse cx="23.500" cy="41.200" rx="13.500" ry="2.200" fill="#000" opacity=".3"/><g fill="url(#${look})" stroke="${edge}" stroke-width=".9" stroke-linejoin="round" stroke-linecap="round">${parts}</g></svg>`;
 }
@@ -323,12 +321,6 @@ $('board').addEventListener('pointerup', e => {
 });
 $('board').addEventListener('pointercancel', e => { if (drag?.id !== e.pointerId) return; const moving = drag.moving; drag = null; if (moving) { selected = null; drawBoard(); } });
 $('flip').onclick = () => { flipped = !flipped; drawBoard(); };
-// Two looks, named by the board: stone pieces on the logo's wooden board (the usual one), or wooden pieces on a stone board.
-const showLook = () => {
-  const stonePieces = settings.look !== 'stone';
-  document.documentElement.dataset.board = stonePieces ? 'wood' : 'stone';
-};
-showLook();
 
 function movesHtml(sans, current) {
   return '<div class="moves">' + sans.map((x, i) =>
