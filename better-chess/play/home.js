@@ -1,5 +1,5 @@
 // The logo at the start, the home page, the menu, settings and about.
-const VERSION = '1.50';
+const VERSION = '1.51';
 const DO = {
   learn: ['P', 'Learn', 'Openings, move by move', 'Learn an opening'],
   play: ['K', 'Play a game', 'Against the computer', 'Play a game'],
@@ -40,13 +40,14 @@ function appBack() {
   // In the middle of a game, ask first. Pressing Back again closes the question and keeps playing.
   const g = settings.tab === 'play' && (showDuel() ? duel : play && play.sans.length > (play.start || 0) ? play : null);
   if (g && !g.over) { g.leaving = 'away'; g.asking = null; render(); $('stay').focus(); document.querySelector('.sure').scrollIntoView({ block: 'nearest' }); return true; }
+  if (settings.tab === 'draughts' && dr) return drBack();
   if (settings.tab === 'review' && review) { $('close').click(); return true; }
   const inner = $('leave');
   if (inner) inner.click(); else showPage('home');
   return true;
 }
 function goTo(tab) {
-  if (tab === 'friend') return showPage('friend');
+  if (tab === 'friend') { friendGame('chess'); return showPage('friend'); }
   if (tab === 'review') { review = null; return showPage('progress'); }
   if (tab === 'play') setup.picking = false;
   if (DO[tab][3]) return showPage('choose:' + tab);
@@ -201,6 +202,7 @@ const face = p => `<span class="face" aria-hidden="true">${pieceSvg(p)}</span>`;
 function renderPage() {
   const [kind, tab] = page.split(':'), el = $('page');
   if (kind === 'friend') renderFriend(el, tab);
+  else if (kind === 'draughts') renderDraughtsPage(el, tab);
   else if (kind === 'unlock') renderUnlock(el);
   else if (kind === 'home') {
     const f = savedDuel(), g = unfinished(), n = nextLesson(), been = Object.keys(data.progress).length || Object.keys(data.games).length;
@@ -209,10 +211,11 @@ function renderPage() {
     const next = g ? `<button class="next" id="carry">${face(g.o.side === 'w' ? 'P' : 'p')}<span><span>Carry on your game</span><b>${esc(g.o.name)}</b><span>Move ${(g.n >> 1) + 1}</span></span></button>`
       : n ? `<button class="next" id="nextlesson">${face(n.o.side === 'w' ? 'P' : 'p')}<span><span>${been ? 'Your next lesson' : 'Start with a lesson'}</span><b>${esc(n.o.name)}</b><span>${esc(n.o.lines[n.i].label)}</span></span></button>` : '';
     el.innerHTML = `<div class="welcome"><img class="mark" src="icon.png" alt="" width="84" height="84"><div><h2 tabindex="-1">${been ? 'Welcome back' : 'Welcome to Better Chess'}</h2><p>${hello}</p></div></div>
-      ${f ? `<button class="tile carry" id="carryduel">${face(f.side === 'w' ? 'K' : 'k')}<span><b>Carry on with ${esc(f.name)}</b><span>Friend game, move ${(f.sans.length >> 1) + 1}${(f.sans.length % 2 ? 'b' : 'w') === f.side ? ' · your move' : ''}</span></span></button>` : ''}
+      ${f ? `<button class="tile carry" id="carryduel">${f.kind ? face(f.side === 'w' ? 'O' : 'o') : face(f.side === 'w' ? 'K' : 'k')}<span><b>Carry on with ${esc(f.name)}</b><span>${f.kind ? 'Draughts with a friend' : `Friend game, move ${(f.sans.length >> 1) + 1}${(f.sans.length % 2 ? 'b' : 'w') === f.side ? ' · your move' : ''}`}</span></span></button>` : ''}
       <div class="dash"><button class="stats" data-do="review" aria-label="My progress">${stats()}</button>${next}</div>
       ${lastGame && lastGame.result ? `<button class="lastgame" id="lastgame"><span>Last game</span><b>${esc(lastGame.result)}</b><span>${esc(gameTitle(lastGame))}</span></button>` : ''}
       <div class="doors">${DOORS.map(([k, [p, name, what]]) => `<button data-do="${k}">${face(p)}<b>${name}</b><span>${what}</span></button>`).join('')}</div>
+      <button class="tile drtile" data-page="draughts">${face('o')}<span><b>Draughts</b><span>A quick game on the same board, with its own lessons</span></span></button>
       ${owned ? '' : `<button class="tile unlocktile" data-page="unlock">${face('Q')}<span><b>${WEB ? 'Get the full app' : 'Unlock everything'}</b><span>${WEB ? `All ${WEB.openings} openings and ${WEB.puzzles} puzzles, coming to Google Play` : `All ${BOOK.length} openings, all the puzzles, no adverts${priceText() ? `. ${esc(priceText())} once` : ''}`}</span></span></button>`}`;
     if (n && !g) $('nextlesson').onclick = () => openWith('learn', n.o.id, n.i);
     if ($('lastgame')) $('lastgame').onclick = () => openGame(Object.keys(data.games).find(id => data.games[id] === lastGame));
@@ -252,7 +255,7 @@ function renderPage() {
       : '<p>Open this page on your phone or tablet, then tap <b>Neki\'s family</b> in the menu there.</p>'}</section>${apple && !homeScreen.done ? '<p class="muted">Do this before you start playing. On an iPhone or iPad, the home screen version keeps its own games and friends.</p>' : ''}`;
     if ($('addhome')) $('addhome').onclick = addToHome;
   } else {
-    el.innerHTML = head('About') + `<section><p><b>Better Chess</b> helps you learn chess openings inside out: watch a line explained, play it from memory, solve puzzles from it, then use it in a real game.</p>
+    el.innerHTML = head('About') + `<section><p><b>Better Chess</b> helps you learn chess openings inside out: watch a line explained, play it from memory, solve puzzles from it, then use it in a real game. There is a smaller part for draughts too.</p>
       <p>Inside are ${BOOK.length} openings with ${BOOK.reduce((n, o) => n + o.lines.length, 0)} variations, ${PUZZLES.length + PATTERNS.length} puzzles.</p>
       <p>The computer opponent was made for this app and plays at up to about ${ELOS.at(-1)}. Ratings are estimates, so treat them as a guide.</p></section><section><h3>Privacy</h3><p>Better Chess has no accounts. Your games and progress are saved only for you, and we never receive them.${STORE ? ' The free version shows adverts from Google, which receives some information about your device to show them. Unlocking removes them.' : ' There are no adverts and no tracking.'} When you play a friend online, the name you type, your friends rating and your moves pass through our server to their device. The server does not keep them. Your friends list is saved only on your device.</p><p><a href="https://serviceplz.uk/better-chess/privacy.html" target="_blank" rel="noopener">Read the full privacy policy</a></p><p class="muted">Version ${VERSION}</p><p class="muted">The walkthrough voice was recorded with Kokoro, a free voice generator (Apache 2.0 licence).</p></section>`;
   }
@@ -279,7 +282,7 @@ async function addToHome() {
 const onHomeScreen = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 $('menu').innerHTML = `<div class="menuhead"><img class="word" src="wordmark.png" alt="Better Chess"><button id="menuclose" aria-label="Close menu">✕</button></div>
-  <button data-to="home">Home</button><hr>${Object.entries(DO).map(([k, [, name]]) => `<button data-to="${k}">${name}</button>`).join('')}<hr><button data-to="settings">${COG} Settings</button><button data-to="about">About</button>${WEB && !onHomeScreen ? '<hr><button data-to="family">Neki\'s family</button>' : ''}`;
+  <button data-to="home">Home</button><hr>${Object.entries(DO).map(([k, [, name]]) => `<button data-to="${k}">${name}</button>`).join('')}<button data-to="draughts">Draughts</button><hr><button data-to="settings">${COG} Settings</button><button data-to="about">About</button>${WEB && !onHomeScreen ? '<hr><button data-to="family">Neki\'s family</button>' : ''}`;
 document.querySelectorAll('.menubtn').forEach(b => { b.innerHTML = MENU_ICON; b.onclick = () => $('menu').showModal(); });
 $('menuclose').onclick = () => $('menu').close();
 $('menu').onclick = e => {

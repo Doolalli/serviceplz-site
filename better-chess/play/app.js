@@ -24,12 +24,20 @@ const LOOKS = {
 };
 document.body.insertAdjacentHTML('beforeend', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(LOOKS).map(([k, [side, ball]]) =>
   `<linearGradient id="${k}">${side.map((c, i) => `<stop offset="${[0, 0.22, 0.4, 0.7, 1][i]}" stop-color="${c}"/>`).join('')}</linearGradient><radialGradient id="${k}-ball" cx=".38" cy=".3" r=".75">${ball.map((c, i) => `<stop offset="${[0, 0.45, 1][i]}" stop-color="${c}"/>`).join('')}</radialGradient>`).join('')}</defs></svg>`);
+// A draughts man is a turned disc with rings cut in the top. A king is two of them, with a crown.
+function discSvg(look, edge, king) {
+  const disc = y => `<path d="M5.750 ${y}V${y + 6}A17 11 0 0 0 39.750 ${y + 6}V${y}Z" fill="url(#${look})"/><ellipse cx="22.750" cy="${y}" rx="17" ry="11" fill="url(#${look}-ball)"/>`;
+  const y = king ? 15 : 20, rings = king ? '' : `<g fill="none" stroke-width="1.100" opacity=".75"><ellipse cx="22.750" cy="${y}" rx="12.500" ry="7.900"/><ellipse cx="22.750" cy="${y}" rx="7" ry="4.300"/></g>`;
+  const crown = king ? `<path d="M13.500 19.500L11.500 9.500L17.800 13.300L22.750 6.500L27.700 13.300L34 9.500L32 19.500Q22.750 22 13.500 19.500Z" fill="#e9b949" stroke="#5f4108" stroke-width="1.100"/>` : '';
+  return `<svg viewBox="1 0 43.5 43.5" aria-hidden="true"><ellipse cx="23.500" cy="${king ? 34 : 31}" rx="18" ry="8.500" fill="#000" opacity=".3"/><g stroke="${edge}" stroke-width=".9" stroke-linejoin="round">${king ? disc(24) : ''}${disc(y)}${rings}${crown}</g></svg>`;
+}
 function pieceSvg(p) {
   const look = `piece-${p !== p.toLowerCase() ? 'w' : 'b'}`, edge = LOOKS[look][2];
+  if (/[ox]/i.test(p)) return discSvg(look, edge, /x/i.test(p));
   const parts = (SHAPES[p.toLowerCase()] + BASE).replace(/class="b"/g, `fill="url(#${look}-ball)"`).replace(/class="l"/g, 'fill="none" stroke-width="1.3"').replace(/class="e"/g, `fill="${edge}" stroke="none"`);
   return `<svg viewBox="1 0 43.5 43.5" aria-hidden="true"><ellipse cx="23.500" cy="41.200" rx="13.500" ry="2.200" fill="#000" opacity=".3"/><g fill="url(#${look})" stroke="${edge}" stroke-width=".9" stroke-linejoin="round" stroke-linecap="round">${parts}</g></svg>`;
 }
-const PIECE_NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+const PIECE_NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king', o: 'man', x: 'king' };
 
 // ---------- engine worker ----------
 const workerSrc = `${ChessLib}\n${EngineLib}\nconst C=ChessLib(),E=EngineLib(C);onmessage=e=>{const{id,fen,opts}=e.data;const g=new C.Game(fen),r=E.search(g,opts);postMessage({id,score:r?r.score:(g.inCheck()?-100000:0),uci:r?C.name(r.move.from)+C.name(r.move.to)+(r.move.promo||''):null,cost:r?r.cost:0,why:r?r.why:''});};`;
@@ -193,12 +201,13 @@ let learn = { ply: 0 };
 let puzzle = null;
 let play = null, review = null;
 let onMove = null; // set by the screen that accepts moves
-const busy = () => (settings.tab === 'play' && (play || showDuel())) || (settings.tab === 'review' && review) || (settings.tab === 'puzzles' && puzzle);
+const busy = () => (settings.tab === 'play' && (play || showDuel())) || (settings.tab === 'review' && review) || (settings.tab === 'puzzles' && puzzle) || (settings.tab === 'draughts' && dr);
 
 // ---------- board ----------
 function drawBoard() {
   const g = view.game, el = $('board');
   const targets = selected === null || !onMove || view.blind ? [] : g.moves().filter(m => m.from === selected);
+  const must = mustJump(g);
   el.innerHTML = '';
   for (let i = 0; i < 64; i++) {
     const n = flipped ? 63 - i : i, r = n >> 3, f = n & 7, s = r * 16 + f, p = view.blind ? null : g.board[s];
@@ -209,9 +218,12 @@ function drawBoard() {
     if (hintSquares.includes(s)) b.classList.add('hint');
     if (p && p.toLowerCase() === 'k' && color(p) === g.turn && g.inCheck()) b.classList.add('check', ...(g.moves().length ? [] : ['mated']));
     if (targets.some(m => m.to === s)) b.classList.add('tgt', ...(p ? ['cap'] : []));
-    b.setAttribute('aria-label', name(s) + (p ? ` ${color(p) === 'w' ? 'white' : 'black'} ${PIECE_NAMES[p.toLowerCase()]}` : ''));
+    if (view.marks?.includes(s)) b.classList.add('mark');
+    if (must?.has(s) && selected !== s) b.classList.add('must');
+    b.setAttribute('aria-label', (g.draughts ? ((r + f) % 2 ? `square ${Dr.fromCell(s) + 1}` : 'unused square') : name(s)) + (p ? ` ${color(p) === 'w' ? 'white' : 'black'} ${PIECE_NAMES[p.toLowerCase()]}` : ''));
     b.dataset.sq = s;
     if (p) b.innerHTML = pieceSvg(p);
+    if (g.draughts) { if ((r + f) % 2) b.insertAdjacentHTML('beforeend', `<span class="coord r">${Dr.fromCell(s) + 1}</span>`); el.appendChild(b); continue; }
     if (i % 8 === 0) b.insertAdjacentHTML('beforeend', `<span class="coord r">${8 - r}</span>`);
     if (i >= 56) b.insertAdjacentHTML('beforeend', `<span class="coord f">${'abcdefgh'[f]}</span>`);
     el.appendChild(b);
@@ -502,6 +514,7 @@ function markCaption() {
 // The sound for the move just shown, chosen now but heard as the piece lands.
 function moveSound(m) {
   const g = view.game;
+  if (settings.tab === 'draughts') { if (dr.over && dr.mode === 'game') return dr.winner === null ? 'drawn' : dr.winner === dr.side ? 'won' : 'lost'; return m.captured ? 'capture' : 'move'; }
   const f = showDuel() && settings.tab === 'play' && duel;
   if (f) { if (f.over) return f.winner === null ? 'drawn' : f.winner === f.side ? 'won' : 'lost'; }
   else if (settings.tab === 'play' && play?.over && view.game === play.game) return play.winner === null ? 'drawn' : play.winner === play.side ? 'won' : 'lost';
@@ -527,8 +540,9 @@ function slide(ms = SLIDE_MS) {
   glide(m.from, m.to);
   if (m.flag === 'castle') glide(...(m.to > m.from ? [m.from + 3, m.from + 1] : [m.from - 4, m.from - 1]));
   if (m.captured && m.flag !== 'ep') {
-    cell(m.to).insertAdjacentHTML('afterbegin', `<span class="taken">${pieceSvg(m.captured)}</span>`);
-    const gone = cell(m.to).firstElementChild;
+    const where = cell(m.overCell ?? m.to); // in draughts the piece taken stands on the square jumped over
+    where.insertAdjacentHTML('afterbegin', `<span class="taken">${pieceSvg(m.captured)}</span>`);
+    const gone = where.firstElementChild;
     gone.animate([{ opacity: 1 }, { opacity: 1, offset: .75 }, { opacity: 0 }], { duration: ms }).onfinish = () => gone.remove();
   }
 }
@@ -690,8 +704,8 @@ function renderPuzzles() {
 }
 
 // ---------- play ----------
-const replay = (sans, fen) => {
-  const g = new Game(fen), keys = [g.key()];
+const replay = (sans, fen, Kind = Game) => {
+  const g = new Kind(fen), keys = [g.key()];
   let last = null;
   for (const san of sans) { last = g.fromSan(san); g.make(last); keys.push(g.key()); }
   return { game: g, keys, last };
@@ -1307,18 +1321,21 @@ function importPgn() {
 
 // ---------- shell ----------
 // Game and Progress have nothing to put on the board until a game is chosen, so they show a page instead.
-const landing = () => settings.tab === 'play' && !play && !showDuel() ? 'choose:play' : settings.tab === 'review' && !review ? 'progress' : null;
+const landing = () => settings.tab === 'draughts' && !dr ? 'draughts' : settings.tab === 'play' && !play && !showDuel() ? 'choose:play' : settings.tab === 'review' && !review ? 'progress' : null;
 function render() {
   if (!page && landing()) return showPage(landing(), false);
   if (page === 'home' || (page === 'progress' && !$('pgn')?.value)) renderPage();
-  document.body.classList.toggle('fit', settings.tab === 'learn' || settings.tab === 'puzzles');
-  document.body.classList.toggle('ingame', settings.tab === 'play' && (!!play || showDuel()));
+  const quick = settings.tab === 'draughts' ? dr.mode : '';
+  document.body.classList.toggle('fit', settings.tab === 'learn' || settings.tab === 'puzzles' || quick === 'lesson' || quick === 'puzzle');
+  document.body.classList.toggle('ingame', quick === 'game' || (settings.tab === 'play' && (!!play || showDuel())));
+  document.body.classList.toggle('dr', isDraughts());
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === settings.tab));
+  document.querySelectorAll('#dtabs button').forEach(b => b.classList.toggle('on', b.dataset.dr === ({ lesson: 'lessons', puzzle: 'puzzles', game: 'play' }[quick] || 'friend')));
   selected = null;
   $('promo').hidden = true;
   $('ending')?.remove();
   delete $('boardwrap').dataset.end;
-  ({ learn: renderLearn, puzzles: renderPuzzles, play: renderPlay, review: renderReview })[settings.tab]();
+  ({ learn: renderLearn, puzzles: renderPuzzles, play: renderPlay, review: renderReview, draughts: renderDraughts })[settings.tab]();
   drawBoard();
   showMove();
   showGauge();
