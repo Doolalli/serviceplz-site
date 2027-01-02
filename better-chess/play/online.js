@@ -1,10 +1,10 @@
 // Online friend games. Moves pass through a small relay that stores nothing (see server/). It has the same shape as the
 // Wi-Fi link in the Android app, so friend.js uses either one: it calls host, join, send, drop and close, and gets netEvent back.
 const RELAY = window.BETTER_CHESS_RELAY || 'wss://better-chess-relay.onrender.com';
-const online = (() => {
+const makeOnline = (heard, awake) => {
   const QUIET_MS = 40000, DIAL_MS = 80000; // a sleeping server can take about a minute to wake
   let ws = null, want = null, redial = 0, tries = 0, watch = 0, woken = 0, peers = new Set();
-  const tell = (kind, id = 0, text = '') => netEvent(kind, id, text);
+  const tell = (kind, id = 0, text = '') => heard(kind, id, text);
   const put = (...m) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
   const listen = ms => { clearTimeout(watch); const mine = ws; watch = setTimeout(() => { if (ws === mine) { mine.close(); closed(mine); } }, ms); };
   const lostAll = () => { const gone = [...peers]; peers = new Set(); gone.forEach(id => tell('lost', id)); };
@@ -39,13 +39,13 @@ const online = (() => {
     if (want[0] === 'host') { tell('waking'); redial = setTimeout(dial, Math.min(15000, 1000 * 2 ** tries++)); }
     else if (!had) tell('fail', 0, 'offline');
   }
-  const go = (...w) => { drop(); peers = new Set(); want = w; tries = 0; wifi?.keepAwake?.(true); dial(); };
+  const go = (...w) => { drop(); peers = new Set(); want = w; tries = 0; if (awake) wifi?.keepAwake?.(true); dial(); };
   return {
     host: (code, key) => go('host', code, key),
     join: code => go('join', code),
     send: (id, line) => put('send', id, line),
     drop(id) { if (want?.[0] === 'host') { put('drop', id); if (peers.delete(id)) setTimeout(() => tell('lost', id)); } else { want = null; drop(); peers = new Set(); } },
-    close() { want = null; peers = new Set(); drop(); wifi?.keepAwake?.(false); },
+    close() { want = null; peers = new Set(); drop(); if (awake) wifi?.keepAwake?.(false); },
     // Which of these friends' private rooms has someone waiting in it? Answers null if the server cannot be reached.
     waiting: codes => new Promise(done => {
       let w;
@@ -58,7 +58,8 @@ const online = (() => {
     // Called when Play a friend opens, so that a sleeping server is up by the time it is needed.
     wake() { if (ws || Date.now() - woken < 300000) return; woken = Date.now(); try { const w = new WebSocket(RELAY); w.onopen = () => w.close(); } catch { /* offline */ } }
   };
-})();
+};
+const online = makeOnline((kind, id, text) => netEvent(kind, id, text), true);
 // An online code is seven letters: six by chance and a check letter that a Wi-Fi code can never have.
 const randomCode = n => { let s = ''; while (s.length < n) for (const b of crypto.getRandomValues(new Uint8Array(n))) if (b < 248 && s.length < n) s += ABC[b % 31]; return s; };
 const onlineCheck = s => ABC[(ABC.indexOf(checkOf(s)) + 7) % 31];

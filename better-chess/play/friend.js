@@ -72,7 +72,7 @@ function callFriend(id) {
 function hangUp() {
   clearTimeout(link.timer);
   if (link.state !== 'off') net?.close();
-  Object.assign(link, { old: '', role: null, peer: 0, up: false, state: 'off', note: '', calling: null, ready: false });
+  Object.assign(link, { old: '', role: null, peer: 0, up: false, state: 'off', note: '', calling: null, ready: false, league: null });
 }
 function refresh() {
   showAsk();
@@ -154,6 +154,7 @@ function netEvent(kind, id, dataText) {
   if (m.t === 'no') { link.note = text(m.why, 160) || 'That game is not open.'; link.state = 'failed'; net.drop(id); return refresh(); }
   if (m.t === 'game' && link.role === 'guest') return takeGame(m);
   if (m.t === 'state' && duel) return hear(m);
+  if (m.t === 'league' && typeof m.key === 'string' && lgGet(m.key)?.members?.[duel?.friend]) return lgHear(m);
   if (m.t === 'bye' && duel) { link.state = 'left'; link.peer = 0; link.up = false; net.close(); if (duel.over) duel.say = `${duel.name} has left.`; else { duel.theirs.ended = true; settle(); } return show(); }
 }
 // A short drop mends itself. After this long without them, offer to end the game.
@@ -190,13 +191,14 @@ function greet(id, m) {
   if (link.calling && link.calling !== who.id) return no('That code is not for you.');
   if (duel && link.state !== 'waiting' && duel.friend !== who.id) return no('That game already has two players.');
   // An app from before draughts was added would take the game for chess.
-  const again = duel && duel.friend === who.id && (!duel.over || m.game === duel.id), kind = again ? duel.kind : settings.duelSet.game;
+  const again = duel && duel.friend === who.id && (!duel.over || m.game === duel.id), set = !again && link.league && lgSpec(link.league), kind = again ? duel.kind : set ? set.game : settings.duelSet.game;
   if (kind === 'draughts' && !(Array.isArray(m.plays) && m.plays.includes('draughts'))) { link.old = who.name; refresh(); return no('This is a game of draughts, which your version of Better Chess does not have yet. Update the app, or ask your friend for a chess game.'); }
   link.old = '';
   if (link.peer && link.peer !== id) net.drop(link.peer);
   Object.assign(link, { peer: id, up: true });
   if (again) { link.state = 'on'; duel.name = who.name; meet(who); sendGame(); backToBoard(); return; }
   link.state = 'on';
+  if (set) return newGame(who, set.side, set);
   newGame(who, settings.duelSet.colour === 'any' ? 'wb'[Math.random() * 2 | 0] : settings.duelSet.colour);
 }
 
@@ -235,7 +237,7 @@ function openDuel(spec) {
 function newGame(who, side, s = settings.duelSet) {
   meet(who, { pair: cleanPair(friends()[who.id]?.pair) || randomCode(24) });
   const me = side, them = other(side);
-  openDuel({ id: 'f' + Date.now(), kind: s.game === 'draughts' ? 'draughts' : '', friend: who.id, name: who.name, elo: who.elo, side, off: { [me]: s.offMe, [them]: s.offThem }, max: { [me]: s.hintsMe, [them]: s.hintsThem }, hintLevel: s.hintLevel });
+  openDuel({ id: 'f' + Date.now(), kind: s.game === 'draughts' ? 'draughts' : '', friend: who.id, name: who.name, elo: who.elo, side, off: { [me]: s.offMe, [them]: s.offThem }, max: { [me]: s.hintsMe, [them]: s.hintsThem }, hintLevel: s.hintLevel, league: s.league || null });
   duel.say = opening(duel); duel.notice = termsOf(duel); duel.fresh = true;
   keep(); sendGame(); showPage(null); sound('castle');
 }
@@ -256,7 +258,7 @@ function termsOf(d) {
   return out.length ? `This game: ${out.join(' ')}` : '';
 }
 const opening = d => `${d.kind ? 'This is draughts. ' : ''}You have ${d.side === 'w' ? 'White' : 'Black'}, so ${(d.side === 'b') === !!d.kind ? 'you go' : `${d.name} goes`} first.`;
-const sendGame = () => { const d = duel; say({ t: 'game', v: PROTOCOL, id: d.id, kind: d.kind, host: { id: myId, name: settings.name, elo: friendRating().elo }, side: other(d.side), off: d.off, max: d.max, hintLevel: d.hintLevel, sans: d.sans, mine: d.mine, yours: d.theirs, pair: friends()[d.friend]?.pair || '' }); };
+const sendGame = () => { const d = duel; say({ t: 'game', v: PROTOCOL, id: d.id, kind: d.kind, host: { id: myId, name: settings.name, elo: friendRating().elo }, side: other(d.side), off: d.off, max: d.max, hintLevel: d.hintLevel, sans: d.sans, mine: d.mine, yours: d.theirs, league: d.league || null, pair: friends()[d.friend]?.pair || '' }); };
 function takeGame(m) {
   const id = text(m.id, 40), sans = Array.isArray(m.sans) ? m.sans.slice(0, 2000).map(x => text(x, 10)) : [];
   const host = { id: text(m.host?.id, 32), name: text(m.host?.name, 16) || 'Your friend', elo: whole(m.host?.elo, 100, 4000) || 1000 };
@@ -267,13 +269,14 @@ function takeGame(m) {
   if (duel && !duel.over && duel.sans.length) { duel.theirs.ended = true; settle(); } // a different game: file the old one, never lose it
   const kind = m.kind === 'draughts' ? 'draughts' : '', tidy = kind ? cleanMen : cleanOff;
   openDuel({ id, kind, friend: host.id, name: host.name, elo: host.elo, side: m.side === 'b' ? 'b' : 'w', off: { w: tidy(m.off?.w), b: tidy(m.off?.b) }, max: { w: whole(m.max?.w, 0, 99) || 0, b: whole(m.max?.b, 0, 99) || 0 }, hintLevel: m.hintLevel in HINT_LEVELS ? +m.hintLevel : 0 });
+  duel.league = lgCheck(m.league, duel);
   duel.mine = cleanClaims(m.yours); duel.theirs = cleanClaims(m.mine);
   for (const san of sans) { const move = duel.game.fromSan(san); if (!move) break; push(move); }
   duel.say = opening(duel); duel.notice = termsOf(duel); duel.fresh = true;
   keep(); showPage(null); sound('castle');
 }
 const share = () => say({ t: 'state', id: duel.id, sans: duel.sans, me: duel.mine, elo: friendRating().elo });
-const keep = () => { const d = duel; local.set('duel', d && !d.over ? { id: d.id, kind: d.kind, friend: d.friend, name: d.name, elo: d.elo, side: d.side, off: d.off, max: d.max, hintLevel: d.hintLevel, sans: d.sans, mine: d.mine, theirs: d.theirs, role: link.role, secret: link.secret, code: link.code, via: link.via, key: link.key } : null); };
+const keep = () => { const d = duel; local.set('duel', d && !d.over ? { id: d.id, kind: d.kind, friend: d.friend, name: d.name, elo: d.elo, side: d.side, off: d.off, max: d.max, hintLevel: d.hintLevel, sans: d.sans, mine: d.mine, theirs: d.theirs, league: d.league || null, role: link.role, secret: link.secret, code: link.code, via: link.via, key: link.key } : null); };
 function push(m) {
   const d = duel;
   d.sans.push(d.game.san(m)); d.game.make(m); d.keys.push(d.game.key()); d.last = m; hintSquares = []; token++;
@@ -333,6 +336,7 @@ function finishDuel(words, winner, unfinished = false) {
     d.change = { before: r.elo, after };
     save('progress', 'friendRating', { elo: after, games: r.games + 1, last: Date.now() });
   }
+  if (d.league && !unfinished) lgRecord(d);
   const f = friends()[d.friend];
   if (f && !unfinished) { const k = winner === null ? 'drawn' : winner === d.side ? 'won' : 'lost'; const t = f.draughts || { won: 0, drawn: 0, lost: 0 }; meet({ id: d.friend, name: d.name, elo: f.elo }, d.kind ? { draughts: { ...t, [k]: t[k] + 1 } } : { [k]: f[k] + 1 }); }
   if (d.sans.length && !d.kind) {
@@ -403,7 +407,7 @@ function resumeDuel() {
   if (!duel) {
     const s = local.get('duel', null);
     if (!s) return;
-    openDuel({ id: s.id, kind: s.kind || '', friend: s.friend, name: s.name, elo: s.elo, side: s.side, off: s.off, max: s.max, hintLevel: s.hintLevel });
+    openDuel({ id: s.id, kind: s.kind || '', friend: s.friend, name: s.name, elo: s.elo, side: s.side, off: s.off, max: s.max, hintLevel: s.hintLevel, league: s.league || null });
     Object.assign(duel, { mine: s.mine, theirs: s.theirs, say: 'Waiting for your friend to come back.' });
     for (const san of s.sans) push(duel.game.fromSan(san));
     if (s.via === 'web') { if (s.role === 'host') hostOnline(s.code, s.key, s.friend); else joinUp({ via: 'web', code: s.code, calling: s.friend }); link.state = 'lost'; }
@@ -533,7 +537,7 @@ function renderFriend(el, step) {
     };
   } else if (step !== 'wait' && step !== 'join') {
     const hints = [0, 1, 2, 3, 5].map(n => [n, n || 'None']), r = friendRating(), via = wifi && s.via === 'wifi' ? 'wifi' : 'web';
-    el.innerHTML = head('Play a friend') + note
+    el.innerHTML = head('Play a friend') + note + lgTile()
       + (mates.length ? `<section><h3>Your friends</h3><div class="mates">${mates.map(([id, f]) => `<div class="mate"><button class="who" data-mate="${esc(id)}"><b>${esc(f.name)}</b><span>${esc(f.draughts && !(f.won + f.drawn + f.lost) ? drScore(f) : [scoreWith(f), drScore(f)].filter(Boolean).join('. '))}</span><span>Rated ${f.elo}, last played ${ago(f.seen)}</span><span class="now" role="status" data-waiting="${esc(id)}"></span></button>${f.pair ? `<button class="primary" data-call="${esc(id)}" aria-label="Play ${esc(f.name)}">Play</button>` : ''}</div>`).join('')}</div></section>` : '')
       + `<h3 class="or">Set up your game</h3>
       <section><h3>Which game</h3>${chips('game', [['chess', 'Chess'], ['draughts', 'Draughts']], s.game, 'Which game')}</section>
@@ -560,6 +564,10 @@ function renderFriend(el, step) {
       el.querySelector(where).focus({ preventScroll: true });
     });
     $('getcode').onclick = () => { named(); hangUp(); if (via === 'web' ? hostOnline() : hostUp(Math.random() * 64 | 0)) showPage('friend:wait', false); else renderPage(); };
+  } else if (step === 'wait' && link.league && lgSpec(link.league)) {
+    const L = lgGet(link.league.key), set = lgSpec(link.league), name = esc(lgName(L, set.them));
+    const terms = termsOf({ kind: set.game === 'draughts' ? 'draughts' : '', side: 'w', name: lgName(L, set.them), off: { w: set.offMe, b: set.offThem }, max: { w: set.hintsMe, b: set.hintsThem } }).replace('This game: ', '') || 'Even game.';
+    el.innerHTML = head(`Waiting for ${name}`) + (link.state !== 'waiting' && link.state !== 'joining' ? note : `<section class="codebox" role="status"><p>${link.ready ? `The game starts as soon as ${name} opens <b>Leagues</b> and taps Play.` : 'Connecting…'}</p>${link.ready ? '' : '<p class="muted">The first time can take up to a minute.</p>'}</section>`) + `<section><p><b>${esc(L.rules.name)}</b><br>You have ${set.side === 'w' ? 'White' : 'Black'}. ${esc(terms)}</p></section>`;
   } else if (step === 'wait') {
     const setup = `<section><p><b>${setupText() ? 'Handicap game' : 'Even game'}${s.game === 'draughts' ? ' of draughts' : ''}</b><br>${setupText() || 'All the pieces, no hints.'}</p></section>`, f = friends()[link.calling];
     const oldApp = link.old ? `<p class="line off" role="alert">${esc(link.old)} has an older Better Chess without draughts. Ask them to update it, or start a chess game.</p>` : '';
